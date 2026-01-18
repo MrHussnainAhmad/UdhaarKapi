@@ -1,21 +1,25 @@
 // app/details/bill/[id].js
+
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
-  SafeAreaView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { Storage } from '../../../utils/storage';
+
 
 const BillDetailScreen = () => {
   const { colors } = useTheme();
@@ -39,15 +43,23 @@ const BillDetailScreen = () => {
       const billData = data.billGroups.find(b => b.id === id);
       
       if (!billData) {
-        Alert.alert('Error', 'Bill not found');
+        Alert.alert('Ghalti', 'Bill nahi mila');
         router.back();
         return;
       }
 
-      setBill(billData);
+      const updatedParticipants = billData.participants.map((participant, index) => ({
+        ...participant,
+        id: participant.id || `participant-${billData.id}-${index}`
+      }));
+
+      setBill({
+        ...billData,
+        participants: updatedParticipants
+      });
     } catch (error) {
       console.error('Error loading bill:', error);
-      Alert.alert('Error', 'Failed to load bill data');
+      Alert.alert('Ghalti', 'Data load nahi hua');
     } finally {
       setIsLoading(false);
     }
@@ -62,7 +74,7 @@ const BillDetailScreen = () => {
 
   const saveSettlement = async () => {
     if (!settlementAmount || isNaN(settlementAmount) || parseFloat(settlementAmount) <= 0) {
-      Alert.alert('Error', 'Please enter a valid settlement amount');
+      Alert.alert('Ghalti', 'Sahi raqam likhein');
       return;
     }
 
@@ -70,7 +82,7 @@ const BillDetailScreen = () => {
     const remainingAmount = selectedParticipant.remainingAmount || selectedParticipant.amount;
     
     if (settlement > remainingAmount) {
-      Alert.alert('Error', 'Settlement amount cannot exceed remaining amount');
+      Alert.alert('Ghalti', 'Bqaiya se zyada paise nahi ho sakte');
       return;
     }
 
@@ -79,7 +91,7 @@ const BillDetailScreen = () => {
       const updatedBillGroups = data.billGroups.map(b => {
         if (b.id === id) {
           const updatedParticipants = b.participants.map(p => {
-            if (p.name === selectedParticipant.name) {
+            if (p.id === selectedParticipant.id) {
               const currentPaidAmount = p.paidAmount || 0;
               const newPaidAmount = currentPaidAmount + settlement;
               const newRemainingAmount = p.amount - newPaidAmount;
@@ -113,23 +125,31 @@ const BillDetailScreen = () => {
       const success = await Storage.saveData({ ...data, billGroups: updatedBillGroups });
       
       if (success) {
-        // Reload bill data
         const updatedData = await Storage.loadData();
         const updatedBill = updatedData.billGroups.find(b => b.id === id);
-        setBill(updatedBill);
+        
+        const updatedParticipants = updatedBill.participants.map((participant, index) => ({
+          ...participant,
+          id: participant.id || `participant-${updatedBill.id}-${index}`
+        }));
+
+        setBill({
+          ...updatedBill,
+          participants: updatedParticipants
+        });
         
         setShowSettlementModal(false);
         setSelectedParticipant(null);
         setSettlementAmount('');
         setSettlementNote('');
         
-        Alert.alert('Success', 'Payment recorded successfully');
+        Alert.alert('Zabardast', 'Payment note ho gayi');
       } else {
-        Alert.alert('Error', 'Failed to save payment');
+        Alert.alert('Ghalti', 'Save nahi hua');
       }
     } catch (error) {
       console.error('Error saving settlement:', error);
-      Alert.alert('Error', 'Failed to save payment');
+      Alert.alert('Ghalti', 'Save nahi hua');
     }
   };
 
@@ -137,7 +157,7 @@ const BillDetailScreen = () => {
     const remainingAmount = participant.remainingAmount || participant.amount;
     setSelectedParticipant(participant);
     setSettlementAmount(remainingAmount.toString());
-    setSettlementNote('Full settlement');
+    setSettlementNote('Pura ada kar diya');
     setShowSettlementModal(true);
   };
 
@@ -151,8 +171,6 @@ const BillDetailScreen = () => {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
     });
   };
 
@@ -161,6 +179,19 @@ const BillDetailScreen = () => {
     const totalAmount = bill.totalAmount;
     const totalPaid = bill.participants.reduce((sum, p) => sum + (p.paidAmount || 0), 0);
     return (totalPaid / totalAmount) * 100;
+  };
+
+  // Helper for pinglish categories
+  const getCategoryPinglish = (cat) => {
+      switch(cat) {
+          case "Food": return "Khana Peena";
+          case "Travel": return "Safar / Kiraya";
+          case "Shopping": return "Kharidari";
+          case "Medical": return "Dawaii";
+          case "Rent": return "Rent / Bill";
+          case "Other": return "Deegar";
+          default: return cat;
+      }
   };
 
   const renderParticipantItem = ({ item, index }) => {
@@ -172,7 +203,7 @@ const BillDetailScreen = () => {
       <View style={[styles.participantCard, { backgroundColor: colors.card }]}>
         <View style={styles.participantHeader}>
           <View style={styles.participantInfo}>
-            <View style={styles.participantNumber}>
+            <View style={[styles.participantNumber, {backgroundColor: colors.primary}]}>
               <Text style={[styles.participantIndex, { color: 'white' }]}>
                 {index + 1}
               </Text>
@@ -182,23 +213,23 @@ const BillDetailScreen = () => {
                 {item.name}
               </Text>
               <Text style={[styles.participantStatus, { 
-                color: isFullyPaid ? colors.success : colors.textSecondary 
+                color: isFullyPaid ? colors.success : colors.danger, fontWeight: '600'
               }]}>
-                {isFullyPaid ? 'Fully Paid' : 'Pending'}
+                {isFullyPaid ? 'Sab Ada Hogaya' : 'Paise Baqi Hain'}
               </Text>
             </View>
           </View>
           <View style={styles.amountInfo}>
             <Text style={[styles.totalAmount, { color: colors.text }]}>
-              {formatCurrency(item.amount)}
+              Kul: {formatCurrency(item.amount)}
             </Text>
             <Text style={[styles.paidAmount, { color: colors.success }]}>
-              Paid: {formatCurrency(paidAmount)}
+              Diye: {formatCurrency(paidAmount)}
             </Text>
             <Text style={[styles.remainingAmount, { 
               color: isFullyPaid ? colors.success : colors.danger 
             }]}>
-              Due: {formatCurrency(remainingAmount)}
+              Bqaiya: {formatCurrency(remainingAmount)}
             </Text>
           </View>
         </View>
@@ -208,7 +239,7 @@ const BillDetailScreen = () => {
             style={[
               styles.progressFill, 
               { 
-                backgroundColor: isFullyPaid ? colors.success : colors.primary,
+                backgroundColor: isFullyPaid ? colors.success : colors.danger,
                 width: `${(paidAmount / item.amount) * 100}%` 
               }
             ]} 
@@ -222,24 +253,24 @@ const BillDetailScreen = () => {
                 style={[styles.settleButton, { backgroundColor: colors.primary }]}
                 onPress={() => handleSettlement(item)}
               >
-                <Ionicons name="cash" size={16} color="white" />
-                <Text style={styles.settleButtonText}>Add Payment</Text>
+                <Ionicons name="cash" size={20} color="white" />
+                <Text style={styles.settleButtonText}>Paise Aye</Text>
               </TouchableOpacity>
               
               <TouchableOpacity
                 style={[styles.fullSettleButton, { backgroundColor: colors.success }]}
                 onPress={() => markAsFullyPaid(item)}
               >
-                <Ionicons name="checkmark-circle" size={16} color="white" />
-                <Text style={styles.fullSettleButtonText}>Mark Paid</Text>
+                <Ionicons name="checkmark-circle" size={20} color="white" />
+                <Text style={styles.fullSettleButtonText}>Pura Clear</Text>
               </TouchableOpacity>
             </>
           )}
           
           {isFullyPaid && (
             <View style={[styles.fullyPaidBadge, { backgroundColor: colors.success }]}>
-              <Ionicons name="checkmark-done" size={16} color="white" />
-              <Text style={styles.fullyPaidText}>Fully Settled</Text>
+              <Ionicons name="checkmark-done" size={20} color="white" />
+              <Text style={styles.fullyPaidText}>Hisaab Clear</Text>
             </View>
           )}
         </View>
@@ -248,7 +279,7 @@ const BillDetailScreen = () => {
         {item.settlements && item.settlements.length > 0 && (
           <View style={styles.settlementHistory}>
             <Text style={[styles.historyTitle, { color: colors.textSecondary }]}>
-              Payment History:
+              Wapsi Ka Record:
             </Text>
             {item.settlements.slice().reverse().map((settlement, idx) => (
               <View key={idx} style={styles.settlementItem}>
@@ -260,7 +291,7 @@ const BillDetailScreen = () => {
                     {formatDate(settlement.date)}
                   </Text>
                 </View>
-                {settlement.note && settlement.note !== 'Full settlement' && (
+                {settlement.note && (
                   <Text style={[styles.settlementNote, { color: colors.textSecondary }]}>
                     {settlement.note}
                   </Text>
@@ -277,7 +308,7 @@ const BillDetailScreen = () => {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-          <Text style={{ color: colors.text }}>Loading...</Text>
+          <Text style={{ color: colors.text }}>Sabr Karein...</Text>
         </View>
       </SafeAreaView>
     );
@@ -287,7 +318,7 @@ const BillDetailScreen = () => {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-          <Text style={{ color: colors.text }}>Bill not found</Text>
+          <Text style={{ color: colors.text }}>Bill nahi mila</Text>
         </View>
       </SafeAreaView>
     );
@@ -298,167 +329,190 @@ const BillDetailScreen = () => {
   const totalRemaining = bill.totalAmount - totalPaid;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        {/* Bill Summary */}
-        <View style={[styles.summaryCard, { backgroundColor: colors.card }]}>
-          <Text style={[styles.billTitle, { color: colors.text }]}>{bill.title}</Text>
-          <Text style={[styles.billCategory, { color: colors.textSecondary }]}>
-            {bill.category}
-          </Text>
-          
-          <View style={styles.amountSummary}>
-            <View style={styles.amountItem}>
-              <Text style={[styles.amountLabel, { color: colors.textSecondary }]}>Total Amount</Text>
-              <Text style={[styles.amountValue, { color: colors.text }]}>
-                {formatCurrency(bill.totalAmount)}
-              </Text>
+    <KeyboardAvoidingView 
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+    >
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <ScrollView 
+          style={styles.scrollView} 
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollViewContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Bill Summary - Looks like a receipt */}
+          <View style={[styles.summaryCard, { backgroundColor: colors.card, borderTopWidth: 5, borderTopColor: colors.primary }]}>
+            <Text style={[styles.billTitle, { color: colors.text }]}>{bill.title}</Text>
+            <Text style={[styles.billCategory, { color: colors.textSecondary }]}>
+              Qism: {getCategoryPinglish(bill.category)}
+            </Text>
+            
+            <View style={styles.amountSummary}>
+              <View style={styles.amountItem}>
+                <Text style={[styles.amountLabel, { color: colors.textSecondary }]}>Kul Kharcha</Text>
+                <Text style={[styles.amountValue, { color: colors.text }]}>
+                  {formatCurrency(bill.totalAmount)}
+                </Text>
+              </View>
+              <View style={styles.amountItem}>
+                <Text style={[styles.amountLabel, { color: colors.textSecondary }]}>Wapis Agaye</Text>
+                <Text style={[styles.amountValue, { color: colors.success }]}>
+                  {formatCurrency(totalPaid)}
+                </Text>
+              </View>
+              <View style={styles.amountItem}>
+                <Text style={[styles.amountLabel, { color: colors.textSecondary }]}>Rehte Hain</Text>
+                <Text style={[styles.amountValue, { 
+                  color: totalRemaining > 0 ? colors.danger : colors.success 
+                }]}>
+                  {formatCurrency(totalRemaining)}
+                </Text>
+              </View>
             </View>
-            <View style={styles.amountItem}>
-              <Text style={[styles.amountLabel, { color: colors.textSecondary }]}>Total Paid</Text>
-              <Text style={[styles.amountValue, { color: colors.success }]}>
-                {formatCurrency(totalPaid)}
-              </Text>
-            </View>
-            <View style={styles.amountItem}>
-              <Text style={[styles.amountLabel, { color: colors.textSecondary }]}>Remaining</Text>
-              <Text style={[styles.amountValue, { 
-                color: totalRemaining > 0 ? colors.danger : colors.success 
-              }]}>
-                {formatCurrency(totalRemaining)}
-              </Text>
-            </View>
-          </View>
 
-          {/* Progress Bar */}
-          <View style={styles.overallProgress}>
-            <View style={styles.progressLabels}>
-              <Text style={[styles.progressText, { color: colors.textSecondary }]}>
-                Overall Progress
-              </Text>
-              <Text style={[styles.progressText, { color: colors.textSecondary }]}>
-                {Math.round(progress)}%
-              </Text>
-            </View>
-            <View style={[styles.progressBar, { backgroundColor: colors.border }]}>
-              <View 
-                style={[
-                  styles.progressFill, 
-                  { 
-                    backgroundColor: progress === 100 ? colors.success : colors.primary,
-                    width: `${progress}%` 
-                  }
-                ]} 
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Participants List */}
-        <View style={styles.participantsSection}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Participants ({bill.participants.length})
-          </Text>
-          
-          <FlatList
-            data={bill.participants}
-            renderItem={renderParticipantItem}
-            keyExtractor={(item, index) => `${item.name}-${index}`}
-            scrollEnabled={false}
-            showsVerticalScrollIndicator={false}
-          />
-        </View>
-      </ScrollView>
-
-      {/* Settlement Modal */}
-      <Modal
-        visible={showSettlementModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-      >
-        <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
-          <View style={[styles.modalHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Record Payment</Text>
-            <TouchableOpacity
-              onPress={() => {
-                setShowSettlementModal(false);
-                setSelectedParticipant(null);
-                setSettlementAmount('');
-                setSettlementNote('');
-              }}
-              style={styles.closeButton}
-            >
-              <Ionicons name="close" size={24} color={colors.text} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView style={styles.modalContent}>
-            {selectedParticipant && (
-              <>
-                <View style={styles.participantSummary}>
-                  <Text style={[styles.participantLabel, { color: colors.text }]}>
-                    Recording payment for:
-                  </Text>
-                  <Text style={[styles.participantName, { color: colors.primary }]}>
-                    {selectedParticipant.name}
-                  </Text>
-                  <Text style={[styles.remainingLabel, { color: colors.textSecondary }]}>
-                    Total Amount: {formatCurrency(selectedParticipant.amount)}
-                  </Text>
-                  <Text style={[styles.remainingLabel, { color: colors.textSecondary }]}>
-                    Already Paid: {formatCurrency(selectedParticipant.paidAmount || 0)}
-                  </Text>
-                  <Text style={[styles.remainingLabel, { color: colors.danger, fontWeight: 'bold' }]}>
-                    Remaining: {formatCurrency(selectedParticipant.remainingAmount || selectedParticipant.amount)}
-                  </Text>
-                </View>
-
-                <View style={styles.formSection}>
-                  <Text style={[styles.formLabel, { color: colors.text }]}>Payment Amount (Rs) *</Text>
-                  <TextInput
-                    style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
-                    placeholder="Enter payment amount"
-                    placeholderTextColor={colors.textSecondary}
-                    value={settlementAmount}
-                    onChangeText={setSettlementAmount}
-                    keyboardType="numeric"
-                    autoFocus
-                  />
-                </View>
-
-                <View style={styles.formSection}>
-                  <Text style={[styles.formLabel, { color: colors.text }]}>Note (Optional)</Text>
-                  <TextInput
-                    style={[styles.noteInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
-                    placeholder="Add a note for this payment"
-                    placeholderTextColor={colors.textSecondary}
-                    value={settlementNote}
-                    onChangeText={setSettlementNote}
-                    multiline
-                    numberOfLines={3}
-                    textAlignVertical="top"
-                  />
-                </View>
-
-                <TouchableOpacity
+            {/* Progress Bar */}
+            <View style={styles.overallProgress}>
+              <View style={styles.progressLabels}>
+                <Text style={[styles.progressText, { color: colors.textSecondary }]}>
+                  Wapsi Ki Raftar
+                </Text>
+                <Text style={[styles.progressText, { color: colors.textSecondary, fontWeight: 'bold' }]}>
+                  {Math.round(progress)}%
+                </Text>
+              </View>
+              <View style={[styles.progressBar, { backgroundColor: colors.border, height: 12 }]}>
+                <View 
                   style={[
-                    styles.saveButton,
+                    styles.progressFill, 
                     { 
-                      backgroundColor: colors.primary,
-                      opacity: settlementAmount ? 1 : 0.5
+                      backgroundColor: progress === 100 ? colors.success : colors.primary,
+                      width: `${progress}%` 
                     }
-                  ]}
-                  onPress={saveSettlement}
-                  disabled={!settlementAmount}
+                  ]} 
+                />
+              </View>
+            </View>
+          </View>
+
+          {/* Participants List */}
+          <View style={styles.participantsSection}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Shamil Log ({bill.participants.length})
+            </Text>
+            
+            <FlatList
+              data={bill.participants}
+              renderItem={renderParticipantItem}
+              keyExtractor={(item) => item.id} 
+              scrollEnabled={false}
+              showsVerticalScrollIndicator={false}
+            />
+          </View>
+        </ScrollView>
+
+        {/* Settlement Modal */}
+        <Modal
+          visible={showSettlementModal}
+          animationType="slide"
+          presentationStyle="pageSheet"
+        >
+          <KeyboardAvoidingView 
+            style={styles.container}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
+            <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+              <View style={[styles.modalHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.modalTitle, { color: colors.text }]}>Wapsi Likhein</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowSettlementModal(false);
+                    setSelectedParticipant(null);
+                    setSettlementAmount('');
+                    setSettlementNote('');
+                  }}
+                  style={styles.closeButton}
                 >
-                  <Text style={styles.saveButtonText}>Record Payment</Text>
+                  <Ionicons name="close-circle" size={30} color={colors.danger} />
                 </TouchableOpacity>
-              </>
-            )}
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-    </SafeAreaView>
+              </View>
+
+              <ScrollView 
+                style={styles.modalContent}
+                keyboardShouldPersistTaps="handled"
+              >
+                {selectedParticipant && (
+                  <>
+                    <View style={styles.participantSummary}>
+                      <Text style={[styles.participantLabel, { color: colors.text }]}>
+                        Kiske paise aye?
+                      </Text>
+                      <Text style={[styles.participantName, { color: colors.primary }]}>
+                        {selectedParticipant.name}
+                      </Text>
+                      
+                      <View style={{flexDirection: 'row', justifyContent: 'space-between', marginTop: 10}}>
+                          <Text style={{color: colors.textSecondary}}>Kul Hissa:</Text>
+                          <Text style={{color: colors.text, fontWeight: 'bold'}}>{formatCurrency(selectedParticipant.amount)}</Text>
+                      </View>
+                      <View style={{flexDirection: 'row', justifyContent: 'space-between', marginTop: 5}}>
+                          <Text style={{color: colors.textSecondary}}>Pehle de diye:</Text>
+                          <Text style={{color: colors.success, fontWeight: 'bold'}}>{formatCurrency(selectedParticipant.paidAmount || 0)}</Text>
+                      </View>
+                      <View style={{flexDirection: 'row', justifyContent: 'space-between', marginTop: 5, borderTopWidth: 1, borderTopColor: '#ccc', paddingTop: 5}}>
+                          <Text style={{color: colors.danger}}>Bqaiya (Rehte hain):</Text>
+                          <Text style={{color: colors.danger, fontWeight: 'bold'}}>{formatCurrency(selectedParticipant.remainingAmount || selectedParticipant.amount)}</Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.formSection}>
+                      <Text style={[styles.formLabel, { color: colors.text }]}>Kitne Paise Wapis Kiye?</Text>
+                      <TextInput
+                        style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, fontSize: 24, fontWeight: 'bold' }]}
+                        placeholder="0"
+                        placeholderTextColor={colors.textSecondary}
+                        value={settlementAmount}
+                        onChangeText={setSettlementAmount}
+                        keyboardType="numeric"
+                        autoFocus
+                      />
+                    </View>
+
+                    <View style={styles.formSection}>
+                      <Text style={[styles.formLabel, { color: colors.text }]}>Note (Yaad dehani ke liye)</Text>
+                      <TextInput
+                        style={[styles.noteInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
+                        placeholder="Jaise: EasyPaisa kia, Cash diya..."
+                        placeholderTextColor={colors.textSecondary}
+                        value={settlementNote}
+                        onChangeText={setSettlementNote}
+                        multiline
+                        numberOfLines={3}
+                        textAlignVertical="top"
+                      />
+                    </View>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.saveButton,
+                        { 
+                          backgroundColor: colors.primary,
+                          opacity: settlementAmount ? 1 : 0.5
+                        }
+                      ]}
+                      onPress={saveSettlement}
+                      disabled={!settlementAmount}
+                    >
+                      <Text style={styles.saveButtonText}>Save Karein</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </ScrollView>
+            </SafeAreaView>
+          </KeyboardAvoidingView>
+        </Modal>
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -474,30 +528,36 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
+  scrollViewContent: {
+    flexGrow: 1,
+  },
   summaryCard: {
-    padding: 20,
+    padding: 24,
     margin: 16,
-    marginTop: 8,
-    borderRadius: 16,
+    marginTop: 10,
+    borderRadius: 20,
+    elevation: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.15,
     shadowRadius: 4,
-    elevation: 2,
   },
   billTitle: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: 'bold',
     marginBottom: 4,
   },
   billCategory: {
     fontSize: 16,
-    marginBottom: 16,
+    marginBottom: 20,
   },
   amountSummary: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: 20,
+    backgroundColor: 'rgba(0,0,0,0.03)',
+    padding: 15,
+    borderRadius: 12
   },
   amountItem: {
     alignItems: 'center',
@@ -505,10 +565,11 @@ const styles = StyleSheet.create({
   amountLabel: {
     fontSize: 12,
     marginBottom: 4,
+    fontWeight: '600'
   },
   amountValue: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: 'bold',
   },
   overallProgress: {
     marginTop: 8,
@@ -522,13 +583,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   progressBar: {
-    height: 8,
-    borderRadius: 4,
+    height: 12,
+    borderRadius: 6,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    borderRadius: 4,
+    borderRadius: 6,
   },
   participantsSection: {
     flex: 1,
@@ -536,19 +597,21 @@ const styles = StyleSheet.create({
     paddingTop: 0,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: 'bold',
     marginBottom: 16,
   },
   participantCard: {
     padding: 16,
-    marginBottom: 12,
-    borderRadius: 12,
+    marginBottom: 16,
+    borderRadius: 16,
+    elevation: 2,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
-    elevation: 1,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)'
   },
   participantHeader: {
     flexDirection: 'row',
@@ -562,21 +625,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   participantNumber: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#6366F1',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
   },
   participantIndex: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: 'bold',
   },
   participantName: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: 'bold',
     marginBottom: 2,
   },
   participantStatus: {
@@ -587,7 +649,6 @@ const styles = StyleSheet.create({
   },
   totalAmount: {
     fontSize: 14,
-    fontWeight: '600',
     marginBottom: 2,
   },
   paidAmount: {
@@ -595,86 +656,91 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   remainingAmount: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   actionButtons: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
+    gap: 10,
+    marginTop: 16,
   },
   settleButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
     gap: 6,
+    flex: 1,
   },
   settleButtonText: {
     color: 'white',
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   fullSettleButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
     gap: 6,
+    flex: 1,
   },
   fullSettleButtonText: {
     color: 'white',
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   fullyPaidBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    gap: 6,
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 10,
+    gap: 8,
+    flex: 1,
   },
   fullyPaidText: {
     color: 'white',
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
   settlementHistory: {
-    marginTop: 12,
-    paddingTop: 12,
+    marginTop: 16,
+    paddingTop: 16,
     borderTopWidth: 1,
     borderTopColor: '#f0f0f0',
   },
   historyTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 8,
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginBottom: 10,
   },
   settlementItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 8,
-    padding: 8,
+    padding: 10,
     backgroundColor: 'rgba(0,0,0,0.03)',
-    borderRadius: 6,
+    borderRadius: 8,
   },
   settlementLeft: {
     flex: 1,
   },
   settlementAmount: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: 'bold',
     marginBottom: 2,
   },
   settlementDate: {
-    fontSize: 10,
+    fontSize: 12,
   },
   settlementNote: {
-    fontSize: 10,
+    fontSize: 12,
     fontStyle: 'italic',
     textAlign: 'right',
     flex: 1,
@@ -686,11 +752,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
+    padding: 20,
     borderBottomWidth: 1,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 22,
     fontWeight: 'bold',
   },
   closeButton: {
@@ -698,61 +764,56 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     flex: 1,
-    padding: 16,
+    padding: 20,
   },
   participantSummary: {
-    marginBottom: 20,
-    padding: 16,
-    borderRadius: 12,
+    marginBottom: 24,
+    padding: 20,
+    borderRadius: 16,
     backgroundColor: 'rgba(99, 102, 241, 0.1)',
   },
   participantLabel: {
-    fontSize: 14,
+    fontSize: 16,
     marginBottom: 4,
     textAlign: 'center',
   },
   participantName: {
-    fontSize: 18,
+    fontSize: 24,
     fontWeight: 'bold',
-    marginBottom: 8,
+    marginBottom: 12,
     textAlign: 'center',
-  },
-  remainingLabel: {
-    fontSize: 12,
-    textAlign: 'center',
-    marginBottom: 2,
   },
   formSection: {
-    marginBottom: 20,
+    marginBottom: 24,
   },
   formLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 8,
+    fontSize: 18,
+    fontWeight: "600",
+    marginBottom: 10,
   },
   formInput: {
-    padding: 16,
-    borderRadius: 12,
+    padding: 18,
+    borderRadius: 14,
     borderWidth: 1,
-    fontSize: 16,
+    fontSize: 18,
   },
   noteInput: {
     padding: 16,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     fontSize: 16,
     minHeight: 100,
   },
   saveButton: {
-    padding: 16,
-    borderRadius: 12,
+    padding: 18,
+    borderRadius: 14,
     alignItems: 'center',
-    marginTop: 20,
+    marginTop: 10,
   },
   saveButtonText: {
     color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: 'bold',
   },
 });
 

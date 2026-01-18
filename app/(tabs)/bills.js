@@ -1,38 +1,42 @@
 // app/(tabs)/bills.js
-import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from '@react-navigation/native';
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
+import { useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
-} from 'react-native';
-import { useTheme } from '../../contexts/ThemeContext';
-import { Storage } from '../../utils/storage';
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../../contexts/ThemeContext";
+import { Storage } from "../../utils/storage";
 
 const BillsScreen = () => {
   const { colors } = useTheme();
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState('categories');
+  const [activeTab, setActiveTab] = useState("categories");
   const [categories, setCategories] = useState([]);
   const [billGroups, setBillGroups] = useState([]);
   const [showAddCategoryModal, setShowAddCategoryModal] = useState(false);
   const [showAddBillModal, setShowAddBillModal] = useState(false);
   const [showCategorySelectModal, setShowCategorySelectModal] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryName, setNewCategoryName] = useState("");
   const [newBill, setNewBill] = useState({
-    title: '',
-    totalAmount: '',
-    numberOfParticipants: '',
+    title: "",
+    totalAmount: "",
+    numberOfParticipants: "",
     participants: [],
-    category: 'Other',
+    category: "Other",
   });
   const [isLoading, setIsLoading] = useState(true);
 
@@ -42,8 +46,8 @@ const BillsScreen = () => {
       setCategories(data.categories || []);
       setBillGroups(data.billGroups || []);
     } catch (error) {
-      console.error('Error loading data:', error);
-      Alert.alert('Error', 'Failed to load data');
+      console.error("Error loading data:", error);
+      Alert.alert("Ghalti", "Data load nahi hua");
     } finally {
       setIsLoading(false);
     }
@@ -53,7 +57,6 @@ const BillsScreen = () => {
     loadData();
   }, []);
 
-  // Auto-refresh when screen comes into focus
   useFocusEffect(
     useCallback(() => {
       loadData();
@@ -62,46 +65,50 @@ const BillsScreen = () => {
 
   const handleAddCategory = async () => {
     if (!newCategoryName.trim()) {
-      Alert.alert('Error', 'Please enter a category name');
+      Alert.alert("Rukein", "Category ka naam likhein");
       return;
     }
 
     if (categories.includes(newCategoryName.trim())) {
-      Alert.alert('Error', 'Category already exists');
+      Alert.alert("Ghalti", "Ye category pehle se hai");
       return;
     }
 
     const success = await Storage.addCategory(newCategoryName.trim());
     if (success) {
-      setCategories(prev => [...prev, newCategoryName.trim()]);
+      setCategories((prev) => [...prev, newCategoryName.trim()]);
       setShowAddCategoryModal(false);
-      setNewCategoryName('');
-      Alert.alert('Success', 'Category added successfully');
+      setNewCategoryName("");
+      Alert.alert("Mubarak", "Nayi Category ban gayi");
     } else {
-      Alert.alert('Error', 'Failed to add category');
+      Alert.alert("Ghalti", "Category nahi bani");
     }
   };
 
   const handleDeleteCategory = (category) => {
-    if (['Food', 'Travel', 'Shopping', 'Medical', 'Rent', 'Other'].includes(category)) {
-      Alert.alert('Error', 'Default categories cannot be deleted');
+    if (
+      ["Food", "Travel", "Shopping", "Medical", "Rent", "Other"].includes(
+        category
+      )
+    ) {
+      Alert.alert("Ghalti", "Ye wali category delete nahi ho sakti");
       return;
     }
 
     Alert.alert(
-      'Delete Category',
-      `Are you sure you want to delete "${category}"?`,
+      "Category Hataein",
+      `Kya aap "${category}" ko hatana chahte hain?`,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: "Rehne Dein", style: "cancel" },
         {
-          text: 'Delete',
-          style: 'destructive',
+          text: "Hata Dein",
+          style: "destructive",
           onPress: async () => {
             const success = await Storage.deleteCategory(category);
             if (success) {
-              setCategories(prev => prev.filter(cat => cat !== category));
+              setCategories((prev) => prev.filter((cat) => cat !== category));
             } else {
-              Alert.alert('Error', 'Failed to delete category');
+              Alert.alert("Ghalti", "Delete nahi hua");
             }
           },
         },
@@ -111,77 +118,86 @@ const BillsScreen = () => {
 
   const handleAddBill = async () => {
     if (!newBill.title.trim()) {
-      Alert.alert('Error', 'Please enter a bill title');
+      Alert.alert("Ghalti", "Bill ka naam likhein (Jaise: Khana, Hotel...)");
       return;
     }
 
-    if (!newBill.totalAmount || isNaN(newBill.totalAmount) || parseFloat(newBill.totalAmount) <= 0) {
-      Alert.alert('Error', 'Please enter a valid total amount');
+    if (
+      !newBill.totalAmount ||
+      isNaN(newBill.totalAmount) ||
+      parseFloat(newBill.totalAmount) <= 0
+    ) {
+      Alert.alert("Ghalti", "Sahi paise likhein");
       return;
     }
 
-    if (!newBill.numberOfParticipants || parseInt(newBill.numberOfParticipants) <= 0) {
-      Alert.alert('Error', 'Please enter a valid number of participants');
+    if (
+      !newBill.numberOfParticipants ||
+      parseInt(newBill.numberOfParticipants) <= 0
+    ) {
+      Alert.alert("Ghalti", "Kitne log hain? Sahi number likhein");
       return;
     }
 
     if (newBill.participants.length === 0) {
-      Alert.alert('Error', 'Please add participant names');
+      Alert.alert("Ghalti", "'Generate' button dabayen");
       return;
     }
 
-    const hasEmptyNames = newBill.participants.some(p => !p.name.trim());
+    const hasEmptyNames = newBill.participants.some((p) => !p.name.trim());
     if (hasEmptyNames) {
-      Alert.alert('Error', 'Please enter names for all participants');
+      Alert.alert("Ghalti", "Sab logon ke naam likhein");
       return;
     }
 
     const billData = {
       title: newBill.title.trim(),
       totalAmount: parseFloat(newBill.totalAmount),
-      participants: newBill.participants.map(p => ({
+      participants: newBill.participants.map((p) => ({
         ...p,
         amount: parseFloat(p.amount),
         paid: false,
         paidAmount: 0,
         remainingAmount: parseFloat(p.amount),
-        settlements: []
+        settlements: [],
       })),
       category: newBill.category,
     };
 
     const newBillGroup = await Storage.createBillGroup(billData);
     if (newBillGroup) {
-      setBillGroups(prev => [...prev, newBillGroup]);
+      setBillGroups((prev) => [...prev, newBillGroup]);
       setShowAddBillModal(false);
       setNewBill({
-        title: '',
-        totalAmount: '',
-        numberOfParticipants: '',
+        title: "",
+        totalAmount: "",
+        numberOfParticipants: "",
         participants: [],
-        category: 'Other',
+        category: "Other",
       });
-      Alert.alert('Success', 'Bill group created successfully');
+      Alert.alert("Mubarak", "Bill Batwara shuru ho gaya");
     } else {
-      Alert.alert('Error', 'Failed to create bill group');
+      Alert.alert("Ghalti", "Bill group nahi bana");
     }
   };
 
   const handleDeleteBill = (billId, billTitle) => {
     Alert.alert(
-      'Delete Bill Group',
-      `Are you sure you want to delete "${billTitle}"?`,
+      "Bill Delete Karein",
+      `Kya "${billTitle}" wala hisaab delete karna hai?`,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: "Rehne Dein", style: "cancel" },
         {
-          text: 'Delete',
-          style: 'destructive',
+          text: "Delete",
+          style: "destructive",
           onPress: async () => {
             const success = await Storage.deleteBillGroup(billId);
             if (success) {
-              setBillGroups(prev => prev.filter(bill => bill.id !== billId));
+              setBillGroups((prev) =>
+                prev.filter((bill) => bill.id !== billId)
+              );
             } else {
-              Alert.alert('Error', 'Failed to delete bill group');
+              Alert.alert("Ghalti", "Delete nahi hua");
             }
           },
         },
@@ -191,45 +207,49 @@ const BillsScreen = () => {
 
   const generateParticipants = () => {
     const numParticipants = parseInt(newBill.numberOfParticipants);
-    
+
     if (isNaN(numParticipants) || numParticipants <= 0) {
-      Alert.alert('Error', 'Please enter a valid number of participants');
+      Alert.alert("Ghalti", "Logon ki tadaad likhein");
       return;
     }
 
     if (numParticipants > 20) {
-      Alert.alert('Error', 'Maximum 20 participants allowed');
+      Alert.alert("Rukein", "20 se zyada log nahi ho sakte");
       return;
     }
 
     const totalAmount = parseFloat(newBill.totalAmount) || 0;
     const equalShare = totalAmount / numParticipants;
 
-    const participants = Array.from({ length: numParticipants }, (_, index) => ({
-      name: `Person ${index + 1}`,
-      amount: equalShare.toFixed(2),
-      paid: false,
-    }));
+    const participants = Array.from(
+      { length: numParticipants },
+      (_, index) => ({
+        id: `participant-${Date.now()}-${index}`, 
+        name: `Banda ${index + 1}`,
+        amount: equalShare.toFixed(2),
+        paid: false,
+      })
+    );
 
-    setNewBill(prev => ({
+    setNewBill((prev) => ({
       ...prev,
-      participants: participants
+      participants: participants,
     }));
   };
 
   const updateParticipant = (index, field, value) => {
-    setNewBill(prev => {
+    setNewBill((prev) => {
       const updatedParticipants = [...prev.participants];
-      updatedParticipants[index] = { 
-        ...updatedParticipants[index], 
-        [field]: value 
+      updatedParticipants[index] = {
+        ...updatedParticipants[index],
+        [field]: value,
       };
       return { ...prev, participants: updatedParticipants };
     });
   };
 
   const selectCategory = (category) => {
-    setNewBill(prev => ({ ...prev, category }));
+    setNewBill((prev) => ({ ...prev, category }));
     setShowCategorySelectModal(false);
   };
 
@@ -243,23 +263,55 @@ const BillsScreen = () => {
     return `Rs ${parseFloat(amount).toLocaleString()}`;
   };
 
+  // Helper for pinglish categories
+  const getCategoryPinglish = (cat) => {
+      switch(cat) {
+          case "Food": return "Khana Peena";
+          case "Travel": return "Safar / Kiraya";
+          case "Shopping": return "Kharidari";
+          case "Medical": return "Dawaii";
+          case "Rent": return "Rent / Bill";
+          case "Other": return "Deegar";
+          default: return cat;
+      }
+  };
+
   const renderCategoryItem = ({ item }) => {
-    const isDefault = ['Food', 'Travel', 'Shopping', 'Medical', 'Rent', 'Other'].includes(item);
-    
+    const isDefault = [
+      "Food",
+      "Travel",
+      "Shopping",
+      "Medical",
+      "Rent",
+      "Other",
+    ].includes(item);
+
     return (
-      <View style={[styles.categoryItem, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View
+        style={[
+          styles.categoryItem,
+          { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
+      >
         <View style={styles.categoryLeft}>
-          <View style={[styles.categoryIcon, { backgroundColor: colors.primary + '20' }]}>
-            <Ionicons name="pricetag" size={20} color={colors.primary} />
+          <View
+            style={[
+              styles.categoryIcon,
+              { backgroundColor: colors.primary + "20" },
+            ]}
+          >
+            <Ionicons name="pricetag" size={24} color={colors.primary} />
           </View>
-          <Text style={[styles.categoryName, { color: colors.text }]}>{item}</Text>
+          <Text style={[styles.categoryName, { color: colors.text }]}>
+            {getCategoryPinglish(item)}
+          </Text>
         </View>
         {!isDefault && (
           <TouchableOpacity
             onPress={() => handleDeleteCategory(item)}
             style={styles.deleteButton}
           >
-            <Ionicons name="trash-outline" size={20} color={colors.danger} />
+            <Ionicons name="trash" size={24} color={colors.danger} />
           </TouchableOpacity>
         )}
       </View>
@@ -268,97 +320,91 @@ const BillsScreen = () => {
 
   const renderBillItem = ({ item }) => {
     // Calculate actual progress based on paid amounts
-    const totalPaid = item.participants.reduce((sum, p) => sum + (p.paidAmount || 0), 0);
+    const totalPaid = item.participants.reduce(
+      (sum, p) => sum + (p.paidAmount || 0),
+      0
+    );
     const totalAmount = item.totalAmount;
     const progress = totalAmount > 0 ? (totalPaid / totalAmount) * 100 : 0;
-    
+
     // Count fully paid participants
-    const fullyPaidParticipants = item.participants.filter(p => 
-      (p.paidAmount || 0) >= p.amount
+    const fullyPaidParticipants = item.participants.filter(
+      (p) => (p.paidAmount || 0) >= p.amount
     ).length;
     const totalParticipants = item.participants.length;
 
     return (
       <TouchableOpacity
-        style={[styles.billItem, { backgroundColor: colors.card, borderColor: colors.border }]}
+        style={[
+          styles.billItem,
+          { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
         onPress={() => router.push(`/details/bill/${item.id}`)}
       >
         <View style={styles.billHeader}>
           <View style={styles.billTitleSection}>
-            <Text style={[styles.billTitle, { color: colors.text }]}>{item.title}</Text>
-            <TouchableOpacity
-              onPress={() => handleDeleteBill(item.id, item.title)}
-              style={styles.deleteBillButton}
-            >
-              <Ionicons name="trash-outline" size={18} color={colors.danger} />
-            </TouchableOpacity>
+            <Text style={[styles.billTitle, { color: colors.text }]}>
+              {item.title}
+            </Text>
           </View>
           <Text style={[styles.billAmount, { color: colors.primary }]}>
             {formatCurrency(item.totalAmount)}
           </Text>
         </View>
-        
+
         <View style={styles.billDetails}>
           <View style={styles.billCategory}>
-            <Ionicons name="pricetag" size={14} color={colors.textSecondary} />
-            <Text style={[styles.billCategoryText, { color: colors.textSecondary }]}>
-              {item.category}
+            <Ionicons name="pricetag" size={16} color={colors.textSecondary} />
+            <Text
+              style={[styles.billCategoryText, { color: colors.textSecondary }]}
+            >
+              {getCategoryPinglish(item.category)}
             </Text>
           </View>
-          <Text style={[styles.billParticipants, { color: colors.textSecondary }]}>
-            {item.participants.length} people
+          <Text
+            style={[styles.billParticipants, { color: colors.textSecondary }]}
+          >
+            {item.participants.length} Log
           </Text>
         </View>
 
         <View style={styles.progressSection}>
           <View style={styles.progressLabels}>
-            <Text style={[styles.progressText, { color: colors.textSecondary }]}>
-              Settlement Progress
+            <Text
+              style={[styles.progressText, { color: colors.textSecondary }]}
+            >
+              Wapsi Ki Raftar:
             </Text>
-            <Text style={[styles.progressText, { color: colors.textSecondary }]}>
-              {fullyPaidParticipants}/{totalParticipants} paid
+            <Text
+              style={[styles.progressText, { color: colors.textSecondary, fontWeight: 'bold' }]}
+            >
+              {fullyPaidParticipants}/{totalParticipants} ne de diye
             </Text>
           </View>
-          <View style={[styles.progressBar, { backgroundColor: colors.border }]}>
-            <View 
+          <View
+            style={[styles.progressBar, { backgroundColor: colors.border }]}
+          >
+            <View
               style={[
-                styles.progressFill, 
-                { 
-                  backgroundColor: progress === 100 ? colors.success : colors.primary,
-                  width: `${progress}%` 
-                }
-              ]} 
+                styles.progressFill,
+                {
+                  backgroundColor:
+                    progress === 100 ? colors.success : colors.primary,
+                  width: `${progress}%`,
+                },
+              ]}
             />
           </View>
         </View>
-
-        <View style={styles.participantsList}>
-          {item.participants.slice(0, 3).map((participant, index) => {
-            const isFullyPaid = (participant.paidAmount || 0) >= participant.amount;
-            return (
-              <View key={index} style={styles.participantChip}>
-                <Text style={[styles.participantName, { color: colors.text }]}>
-                  {participant.name}
-                </Text>
-                <Text style={[styles.participantAmount, { color: colors.textSecondary }]}>
-                  {formatCurrency(participant.amount)}
-                </Text>
-                <View 
-                  style={[
-                    styles.paymentStatus,
-                    { backgroundColor: isFullyPaid ? colors.success : colors.danger }
-                  ]}
-                />
-              </View>
-            );
-          })}
-          {item.participants.length > 3 && (
-            <View style={styles.moreParticipants}>
-              <Text style={[styles.moreText, { color: colors.textSecondary }]}>
-                +{item.participants.length - 3} more
-              </Text>
-            </View>
-          )}
+        
+        <View style={{flexDirection: 'row', justifyContent: 'space-between', marginTop: 10}}>
+             <Text style={{color: colors.primary, fontWeight: 'bold'}}>Tafseel Dekhein &gt;</Text>
+             <TouchableOpacity
+              onPress={() => handleDeleteBill(item.id, item.title)}
+              style={styles.deleteBillButton}
+            >
+              <Ionicons name="trash" size={20} color={colors.danger} />
+            </TouchableOpacity>
         </View>
       </TouchableOpacity>
     );
@@ -366,374 +412,387 @@ const BillsScreen = () => {
 
   if (isLoading) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }]}>
-        <Text style={{ color: colors.text }}>Loading...</Text>
-      </View>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+          <Text style={{ color: colors.text }}>Sabr Karein...</Text>
+        </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Tab Header */}
-      <View style={[styles.tabHeader, { backgroundColor: colors.card }]}>
-        <TouchableOpacity
-          style={[
-            styles.tabButton,
-            activeTab === 'categories' && { borderBottomColor: colors.primary, borderBottomWidth: 2 }
-          ]}
-          onPress={() => setActiveTab('categories')}
-        >
-          <Text style={[
-            styles.tabButtonText,
-            { color: activeTab === 'categories' ? colors.primary : colors.textSecondary }
-          ]}>
-            Categories
-          </Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity
-          style={[
-            styles.tabButton,
-            activeTab === 'bills' && { borderBottomColor: colors.primary, borderBottomWidth: 2 }
-          ]}
-          onPress={() => setActiveTab('bills')}
-        >
-          <Text style={[
-            styles.tabButtonText,
-            { color: activeTab === 'bills' ? colors.primary : colors.textSecondary }
-          ]}>
-            Bill Splitting
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {activeTab === 'categories' ? (
-        <View style={styles.tabContent}>
-          {/* Categories Header */}
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Transaction Categories
-            </Text>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.container}>
+          {/* Tab Header */}
+          <View style={[styles.tabHeader, { backgroundColor: colors.card }]}>
             <TouchableOpacity
-              style={[styles.addButton, { backgroundColor: colors.primary }]}
-              onPress={() => setShowAddCategoryModal(true)}
+              style={[
+                styles.tabButton,
+                activeTab === "categories" && {
+                  borderBottomColor: colors.primary,
+                  borderBottomWidth: 4,
+                },
+              ]}
+              onPress={() => setActiveTab("categories")}
             >
-              <Ionicons name="add" size={16} color="white" />
-              <Text style={styles.addButtonText}>Add Category</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Categories List */}
-          {categories.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Ionicons name="pricetags-outline" size={64} color={colors.textSecondary} />
-              <Text style={[styles.emptyStateTitle, { color: colors.text }]}>
-                No Categories
-              </Text>
-              <Text style={[styles.emptyStateText, { color: colors.textSecondary }]}>
-                Add your first category to organize transactions
-              </Text>
-            </View>
-          ) : (
-            <FlatList
-              data={categories}
-              renderItem={renderCategoryItem}
-              keyExtractor={(item) => item}
-              style={styles.list}
-              showsVerticalScrollIndicator={false}
-            />
-          )}
-        </View>
-      ) : (
-        <View style={styles.tabContent}>
-          {/* Bills Header */}
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Bill Groups
-            </Text>
-            <TouchableOpacity
-              style={[styles.addButton, { backgroundColor: colors.primary }]}
-              onPress={() => setShowAddBillModal(true)}
-            >
-              <Ionicons name="add" size={16} color="white" />
-              <Text style={styles.addButtonText}>Create Bill</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Bills List */}
-          {billGroups.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Ionicons name="receipt-outline" size={64} color={colors.textSecondary} />
-              <Text style={[styles.emptyStateTitle, { color: colors.text }]}>
-                No Bill Groups
-              </Text>
-              <Text style={[styles.emptyStateText, { color: colors.textSecondary }]}>
-                Create your first bill group to split expenses
-              </Text>
-            </View>
-          ) : (
-            <FlatList
-              data={billGroups}
-              renderItem={renderBillItem}
-              keyExtractor={(item) => item.id}
-              style={styles.list}
-              showsVerticalScrollIndicator={false}
-            />
-          )}
-        </View>
-      )}
-
-      {/* Add Category Modal */}
-      <Modal
-        visible={showAddCategoryModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-      >
-        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
-          <View style={[styles.modalHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Add New Category</Text>
-            <TouchableOpacity
-              onPress={() => {
-                setShowAddCategoryModal(false);
-                setNewCategoryName('');
-              }}
-              style={styles.closeButton}
-            >
-              <Ionicons name="close" size={24} color={colors.text} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView style={styles.modalContent}>
-            <View style={styles.formSection}>
-              <Text style={[styles.formLabel, { color: colors.text }]}>Category Name</Text>
-              <TextInput
-                style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
-                placeholder="Enter category name"
-                placeholderTextColor={colors.textSecondary}
-                value={newCategoryName}
-                onChangeText={setNewCategoryName}
-                autoFocus
-              />
-            </View>
-
-            <View style={styles.formActions}>
-              <TouchableOpacity
-                style={[styles.cancelButton, { backgroundColor: colors.card, borderColor: colors.border }]}
-                onPress={() => {
-                  setShowAddCategoryModal(false);
-                  setNewCategoryName('');
-                }}
+              <Text
+                style={[
+                  styles.tabButtonText,
+                  {
+                    color:
+                      activeTab === "categories"
+                        ? colors.primary
+                        : colors.textSecondary,
+                    fontWeight: activeTab === "categories" ? 'bold' : 'normal'
+                  },
+                ]}
               >
-                <Text style={[styles.cancelButtonText, { color: colors.text }]}>Cancel</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity
-                style={[styles.saveButton, { backgroundColor: colors.primary }]}
-                onPress={handleAddCategory}
-                disabled={!newCategoryName.trim()}
-              >
-                <Text style={styles.saveButtonText}>Add Category</Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </View>
-      </Modal>
+                Qismein (Categories)
+              </Text>
+            </TouchableOpacity>
 
-      {/* Add Bill Modal */}
-      <Modal
-        visible={showAddBillModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-      >
-        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
-          <View style={[styles.modalHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Create Bill Group</Text>
             <TouchableOpacity
-              onPress={() => {
-                setShowAddBillModal(false);
-                setNewBill({
-                  title: '',
-                  totalAmount: '',
-                  numberOfParticipants: '',
-                  participants: [],
-                  category: 'Other',
-                });
-              }}
-              style={styles.closeButton}
+              style={[
+                styles.tabButton,
+                activeTab === "bills" && {
+                  borderBottomColor: colors.primary,
+                  borderBottomWidth: 4,
+                },
+              ]}
+              onPress={() => setActiveTab("bills")}
             >
-              <Ionicons name="close" size={24} color={colors.text} />
+              <Text
+                style={[
+                  styles.tabButtonText,
+                  {
+                    color:
+                      activeTab === "bills"
+                        ? colors.primary
+                        : colors.textSecondary,
+                     fontWeight: activeTab === "bills" ? 'bold' : 'normal'
+                  },
+                ]}
+              >
+                Kharcha Batwara
+              </Text>
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.modalContent}>
-            {/* Bill Title */}
-            <View style={styles.formSection}>
-              <Text style={[styles.formLabel, { color: colors.text }]}>Bill Title *</Text>
-              <TextInput
-                style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
-                placeholder="Enter bill title"
-                placeholderTextColor={colors.textSecondary}
-                value={newBill.title}
-                onChangeText={(text) => setNewBill(prev => ({ ...prev, title: text }))}
-              />
-            </View>
-
-            {/* Total Amount */}
-            <View style={styles.formSection}>
-              <Text style={[styles.formLabel, { color: colors.text }]}>Total Amount (Rs) *</Text>
-              <TextInput
-                style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
-                placeholder="Enter total amount"
-                placeholderTextColor={colors.textSecondary}
-                value={newBill.totalAmount}
-                onChangeText={(text) => setNewBill(prev => ({ ...prev, totalAmount: text }))}
-                keyboardType="numeric"
-              />
-            </View>
-
-            {/* Number of Participants */}
-            <View style={styles.formSection}>
-              <Text style={[styles.formLabel, { color: colors.text }]}>Number of Participants *</Text>
-              <View style={styles.participantGenerator}>
-                <TextInput
-                  style={[styles.numberInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
-                  placeholder="Enter number"
-                  placeholderTextColor={colors.textSecondary}
-                  value={newBill.numberOfParticipants}
-                  onChangeText={(text) => setNewBill(prev => ({ ...prev, numberOfParticipants: text }))}
-                  keyboardType="numeric"
-                />
+          {activeTab === "categories" ? (
+            <View style={styles.tabContent}>
+              <View style={styles.sectionHeader}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  Kharchay Ki Qismein
+                </Text>
                 <TouchableOpacity
-                  style={[styles.generateButton, { backgroundColor: colors.primary }]}
-                  onPress={generateParticipants}
-                  disabled={!newBill.totalAmount || !newBill.numberOfParticipants}
+                  style={[
+                    styles.addButton,
+                    { backgroundColor: colors.primary },
+                  ]}
+                  onPress={() => setShowAddCategoryModal(true)}
                 >
-                  <Text style={styles.generateButtonText}>Generate</Text>
+                  <Ionicons name="add" size={20} color="white" />
+                  <Text style={styles.addButtonText}>Nayi Qism</Text>
                 </TouchableOpacity>
               </View>
+
+              <FlatList
+                data={categories}
+                renderItem={renderCategoryItem}
+                keyExtractor={(item) => item}
+                style={styles.list}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{paddingBottom: 100}}
+              />
             </View>
-
-            {/* Category Selection */}
-            <View style={styles.formSection}>
-              <Text style={[styles.formLabel, { color: colors.text }]}>Category</Text>
-              <TouchableOpacity
-                style={[styles.categorySelector, { backgroundColor: colors.card, borderColor: colors.border }]}
-                onPress={() => setShowCategorySelectModal(true)}
-              >
-                <Text style={[styles.categorySelectorText, { color: colors.text }]}>
-                  {newBill.category}
+          ) : (
+            <View style={styles.tabContent}>
+              <View style={styles.sectionHeader}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  Doston Ka Kharcha
                 </Text>
-                <Ionicons name="chevron-down" size={20} color={colors.textSecondary} />
-              </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.addButton,
+                    { backgroundColor: colors.primary },
+                  ]}
+                  onPress={() => setShowAddBillModal(true)}
+                >
+                  <Ionicons name="add" size={20} color="white" />
+                  <Text style={styles.addButtonText}>Naya Bill</Text>
+                </TouchableOpacity>
+              </View>
+
+              {billGroups.length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Ionicons
+                    name="receipt-outline"
+                    size={80}
+                    color={colors.textSecondary}
+                  />
+                  <Text
+                    style={[styles.emptyStateTitle, { color: colors.text }]}
+                  >
+                    Koi Bill Nahi Hai
+                  </Text>
+                  <Text
+                    style={[
+                      styles.emptyStateText,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    Jab sab doston ne mil kar khana khaya ho ya safar kia ho, to yahan hisaab karein.
+                  </Text>
+                </View>
+              ) : (
+                <FlatList
+                  data={billGroups}
+                  renderItem={renderBillItem}
+                  keyExtractor={(item) => item.id}
+                  style={styles.list}
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{paddingBottom: 100}}
+                />
+              )}
             </View>
+          )}
 
-            {/* Participants List */}
-            {newBill.participants.length > 0 && (
-              <View style={styles.formSection}>
-                <Text style={[styles.formLabel, { color: colors.text }]}>
-                  Participants ({newBill.participants.length})
-                </Text>
-                <Text style={[styles.formSubLabel, { color: colors.textSecondary }]}>
-                  Edit names and adjust amounts if needed
-                </Text>
+          {/* Add Category Modal */}
+          <Modal
+            visible={showAddCategoryModal}
+            animationType="slide"
+            presentationStyle="overFullScreen"
+            transparent={true}
+            onRequestClose={() => setShowAddCategoryModal(false)}
+          >
+             <View style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end'}}>
+                <View style={[styles.modalContainer, { backgroundColor: colors.background, borderTopLeftRadius: 20, borderTopRightRadius: 20 }]}>
+                  <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                    <Text style={[styles.modalTitle, { color: colors.text }]}>
+                      Nayi Category
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => setShowAddCategoryModal(false)}
+                      style={styles.closeButton}
+                    >
+                      <Ionicons name="close-circle" size={30} color={colors.danger} />
+                    </TouchableOpacity>
+                  </View>
 
-                {newBill.participants.map((participant, index) => (
-                  <View key={index} style={[styles.participantRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                    <View style={styles.participantNumber}>
-                      <Text style={[styles.participantIndex, { color: colors.textSecondary }]}>
-                        {index + 1}
-                      </Text>
-                    </View>
+                  <View style={{padding: 20}}>
+                    <Text style={[styles.formLabel, { color: colors.text }]}>
+                      Category Ka Naam
+                    </Text>
                     <TextInput
-                      style={[styles.participantNameInput, { color: colors.text }]}
-                      placeholder={`Person ${index + 1}`}
+                      style={[styles.formInput, { color: colors.text, borderColor: colors.border }]}
+                      placeholder="Jaise: Internet Bill, Bike Repair..."
                       placeholderTextColor={colors.textSecondary}
-                      value={participant.name}
-                      onChangeText={(text) => updateParticipant(index, 'name', text)}
+                      value={newCategoryName}
+                      onChangeText={setNewCategoryName}
+                      autoFocus
                     />
+                    
+                    <TouchableOpacity
+                      style={[styles.saveButton, { backgroundColor: colors.primary, marginTop: 20 }]}
+                      onPress={handleAddCategory}
+                    >
+                      <Text style={styles.saveButtonText}>Add Karein</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <View style={{height: 300}} /> 
+                </View>
+            </View>
+          </Modal>
+
+          {/* Add Bill Modal - Full Screen */}
+          <Modal
+            visible={showAddBillModal}
+            animationType="slide"
+            presentationStyle="pageSheet"
+          >
+            <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+              <View style={[styles.modalHeader, { backgroundColor: colors.card }]}>
+                <Text style={[styles.modalTitle, { color: colors.text }]}>
+                  Naya Bill Banayein
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setShowAddBillModal(false)}
+                >
+                  <Ionicons name="close-circle" size={32} color={colors.danger} />
+                </TouchableOpacity>
+              </View>
+
+              <KeyboardAvoidingView 
+                style={styles.container}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+              >
+                <ScrollView style={styles.modalContent}>
+                  {/* Bill Title */}
+                  <View style={styles.formSection}>
+                    <Text style={[styles.formLabel, { color: colors.text }]}>
+                      Kis Cheez Ka Kharcha? *
+                    </Text>
                     <TextInput
-                      style={[styles.participantAmountInput, { color: colors.text }]}
-                      placeholder="Amount"
+                      style={[styles.formInput, { color: colors.text, borderColor: colors.border }]}
+                      placeholder="Jaise: Doston ki party..."
                       placeholderTextColor={colors.textSecondary}
-                      value={participant.amount}
-                      onChangeText={(text) => updateParticipant(index, 'amount', text)}
+                      value={newBill.title}
+                      onChangeText={(text) => setNewBill((prev) => ({ ...prev, title: text }))}
+                    />
+                  </View>
+
+                  {/* Total Amount */}
+                  <View style={styles.formSection}>
+                    <Text style={[styles.formLabel, { color: colors.text }]}>
+                      Kul Kitne Paise Lage? *
+                    </Text>
+                    <TextInput
+                      style={[styles.formInput, { color: colors.text, borderColor: colors.border, fontSize: 22, fontWeight: 'bold' }]}
+                      placeholder="0"
+                      placeholderTextColor={colors.textSecondary}
+                      value={newBill.totalAmount}
+                      onChangeText={(text) => setNewBill((prev) => ({ ...prev, totalAmount: text }))}
                       keyboardType="numeric"
                     />
                   </View>
-                ))}
 
-                <View style={styles.splitSummary}>
-                  <Text style={[styles.splitText, { color: colors.textSecondary }]}>
-                    Total Split: {formatCurrency(calculateTotalSplit())}
-                  </Text>
-                  <Text style={[
-                    styles.splitText, 
-                    { 
-                      color: Math.abs(calculateTotalSplit() - parseFloat(newBill.totalAmount || 0)) < 0.01 ? 
-                        colors.success : colors.warning 
-                    }
-                  ]}>
-                    {Math.abs(calculateTotalSplit() - parseFloat(newBill.totalAmount || 0)) < 0.01 ? 
-                      '✓ Amounts match' : '⚠ Amounts do not match'}
-                  </Text>
-                </View>
-              </View>
-            )}
+                  {/* Number of Participants */}
+                  <View style={styles.formSection}>
+                    <Text style={[styles.formLabel, { color: colors.text }]}>
+                      Kitne Log Thay? *
+                    </Text>
+                    <View style={styles.participantGenerator}>
+                      <TextInput
+                        style={[styles.numberInput, { color: colors.text, borderColor: colors.border }]}
+                        placeholder="Number likhein"
+                        placeholderTextColor={colors.textSecondary}
+                        value={newBill.numberOfParticipants}
+                        onChangeText={(text) => setNewBill((prev) => ({...prev, numberOfParticipants: text,}))}
+                        keyboardType="numeric"
+                      />
+                      <TouchableOpacity
+                        style={[styles.generateButton, { backgroundColor: colors.primary }]}
+                        onPress={generateParticipants}
+                      >
+                        <Text style={styles.generateButtonText}>Hisaab Karein</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                  
+                   {/* Category Selection */}
+                  <View style={styles.formSection}>
+                    <Text style={[styles.formLabel, { color: colors.text }]}>Category</Text>
+                    <TouchableOpacity
+                      style={[styles.categorySelector, { borderColor: colors.border, backgroundColor: colors.card }]}
+                      onPress={() => setShowCategorySelectModal(true)}
+                    >
+                      <Text style={[styles.categorySelectorText, { color: colors.text }]}>
+                        {getCategoryPinglish(newBill.category)}
+                      </Text>
+                      <Ionicons name="chevron-down" size={24} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
 
-            {/* Create Button */}
-            <TouchableOpacity
-              style={[
-                styles.createButton,
-                { 
-                  backgroundColor: colors.primary,
-                  opacity: newBill.title && newBill.totalAmount && newBill.participants.length > 0 ? 1 : 0.5
-                }
-              ]}
-              onPress={handleAddBill}
-              disabled={!newBill.title || !newBill.totalAmount || newBill.participants.length === 0}
-            >
-              <Text style={styles.createButtonText}>Create Bill Group</Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
-      </Modal>
+                  {/* Participants List */}
+                  {newBill.participants.length > 0 && (
+                    <View style={styles.formSection}>
+                      <Text style={[styles.formLabel, { color: colors.text, fontSize: 20, marginTop: 10 }]}>
+                        Logon Ke Naam Aur Paise
+                      </Text>
+                      
+                      {newBill.participants.map((participant, index) => (
+                        <View
+                          key={participant.id}
+                          style={[styles.participantRow, { backgroundColor: colors.card, borderColor: colors.border }]}
+                        >
+                          <View style={[styles.participantNumber, {backgroundColor: colors.primary}]}>
+                            <Text style={{color: 'white', fontWeight: 'bold'}}>{index + 1}</Text>
+                          </View>
+                          <TextInput
+                            style={[styles.participantNameInput, { color: colors.text }]}
+                            placeholder={`Banda ${index + 1}`}
+                            placeholderTextColor={colors.textSecondary}
+                            value={participant.name}
+                            onChangeText={(text) => updateParticipant(index, "name", text)}
+                          />
+                          <TextInput
+                            style={[styles.participantAmountInput, { color: colors.text }]}
+                            value={participant.amount.toString()}
+                            onChangeText={(text) => updateParticipant(index, "amount", text)}
+                            keyboardType="numeric"
+                          />
+                        </View>
+                      ))}
 
-      {/* Category Selection Modal */}
-      <Modal
-        visible={showCategorySelectModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-      >
-        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
-          <View style={[styles.modalHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Select Category</Text>
-            <TouchableOpacity
-              onPress={() => setShowCategorySelectModal(false)}
-              style={styles.closeButton}
-            >
-              <Ionicons name="close" size={24} color={colors.text} />
-            </TouchableOpacity>
-          </View>
+                      <View style={styles.splitSummary}>
+                        <Text style={[styles.splitText, { color: colors.textSecondary }]}>
+                          Total Jor: {formatCurrency(calculateTotalSplit())}
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 14,
+                            fontWeight: 'bold',
+                            color: Math.abs(calculateTotalSplit() - parseFloat(newBill.totalAmount || 0)) < 0.1
+                                  ? colors.success : colors.danger
+                          }}
+                        >
+                          {Math.abs(calculateTotalSplit() - parseFloat(newBill.totalAmount || 0)) < 0.1
+                            ? "✓ Hisaab Barabar Hai"
+                            : "⚠ Hisaab Match Nahi Kar Raha"}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
 
-          <FlatList
-            data={categories}
-            renderItem={({ item }) => (
-              <TouchableOpacity
-                style={[styles.categoryOption, { backgroundColor: colors.card }]}
-                onPress={() => selectCategory(item)}
-              >
-                <Text style={[styles.categoryOptionText, { color: colors.text }]}>{item}</Text>
-                {newBill.category === item && (
-                  <Ionicons name="checkmark" size={20} color={colors.primary} />
-                )}
-              </TouchableOpacity>
-            )}
-            keyExtractor={(item) => item}
-            style={styles.categoriesList}
-          />
-        </View>
-      </Modal>
-    </View>
+                  <TouchableOpacity
+                    style={[
+                      styles.createButton,
+                      {
+                        backgroundColor: colors.primary,
+                        opacity: (newBill.title && newBill.totalAmount && newBill.participants.length > 0) ? 1 : 0.5,
+                      },
+                    ]}
+                    onPress={handleAddBill}
+                    disabled={!newBill.title || !newBill.totalAmount || newBill.participants.length === 0}
+                  >
+                    <Text style={styles.createButtonText}>Bill Save Karein</Text>
+                  </TouchableOpacity>
+                  
+                  <View style={{height: 50}} />
+                </ScrollView>
+              </KeyboardAvoidingView>
+            </SafeAreaView>
+          </Modal>
+
+          {/* Category Select Modal */}
+          <Modal
+            visible={showCategorySelectModal}
+            animationType="slide"
+            presentationStyle="pageSheet"
+          >
+             <View style={{flex: 1, backgroundColor: colors.background, padding: 20}}>
+                <Text style={{fontSize: 24, fontWeight: 'bold', marginBottom: 20, color: colors.text}}>Category Chunein</Text>
+                <FlatList 
+                    data={categories}
+                    keyExtractor={(item) => item}
+                    renderItem={({item}) => (
+                        <TouchableOpacity 
+                            style={{padding: 20, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', justifyContent: 'space-between'}}
+                            onPress={() => selectCategory(item)}
+                        >
+                            <Text style={{fontSize: 18, color: colors.text}}>{getCategoryPinglish(item)}</Text>
+                            {newBill.category === item && <Ionicons name="checkmark" size={24} color={colors.primary} />}
+                        </TouchableOpacity>
+                    )}
+                />
+                <TouchableOpacity style={{marginTop: 20, alignSelf: 'center'}} onPress={() => setShowCategorySelectModal(false)}>
+                    <Text style={{color: colors.danger, fontSize: 18}}>Band Karein</Text>
+                </TouchableOpacity>
+             </View>
+          </Modal>
+
+      </View>
+    </SafeAreaView>
   );
 };
 
@@ -741,238 +800,203 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  loadingContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center'
+  },
   tabHeader: {
-    flexDirection: 'row',
+    flexDirection: "row",
     paddingHorizontal: 16,
+    elevation: 2,
+    shadowOpacity: 0.1,
   },
   tabButton: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: "center",
     paddingVertical: 16,
   },
   tabButtonText: {
     fontSize: 16,
-    fontWeight: '600',
   },
   tabContent: {
     flex: 1,
     padding: 16,
   },
   sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 16,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: 20,
+    fontWeight: "bold",
   },
-  // UPDATED: Smaller Add Button
   addButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    gap: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 25,
+    gap: 6,
   },
   addButtonText: {
-    color: 'white',
-    fontSize: 12,
-    fontWeight: '600',
+    color: "white",
+    fontSize: 14,
+    fontWeight: "bold",
   },
   list: {
     flex: 1,
   },
   categoryItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     padding: 16,
-    marginBottom: 8,
-    borderRadius: 12,
+    marginBottom: 12,
+    borderRadius: 16,
     borderWidth: 1,
   },
   categoryLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     flex: 1,
   },
   categoryIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 16,
   },
   categoryName: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: "600",
   },
   deleteButton: {
-    padding: 4,
+    padding: 8,
   },
   billItem: {
     padding: 16,
-    marginBottom: 12,
-    borderRadius: 12,
+    marginBottom: 16,
+    borderRadius: 16,
     borderWidth: 1,
+    elevation: 2,
+    shadowOpacity: 0.1,
+    shadowOffset: {width: 0, height: 2}
   },
   billHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 8,
   },
-  billTitleSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    flex: 1,
-  },
   billTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    flex: 1,
-    marginRight: 8,
-  },
-  deleteBillButton: {
-    padding: 4,
+    fontSize: 20,
+    fontWeight: "bold",
   },
   billAmount: {
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: 20,
+    fontWeight: "bold",
   },
   billDetails: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
   },
   billCategory: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   billCategoryText: {
-    fontSize: 12,
+    fontSize: 14,
   },
   billParticipants: {
-    fontSize: 12,
+    fontSize: 14,
+    fontWeight: '500',
   },
   progressSection: {
-    marginBottom: 12,
+    marginBottom: 8,
+    backgroundColor: 'rgba(0,0,0,0.03)',
+    padding: 10,
+    borderRadius: 8
   },
   progressLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 4,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 8,
   },
   progressText: {
     fontSize: 12,
   },
   progressBar: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
+    height: 10,
+    borderRadius: 5,
+    overflow: "hidden",
   },
   progressFill: {
-    height: '100%',
-    borderRadius: 3,
+    height: "100%",
+    borderRadius: 5,
   },
-  participantsList: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  participantChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.05)',
-    gap: 6,
-  },
-  participantName: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  participantAmount: {
-    fontSize: 10,
-  },
-  paymentStatus: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  moreParticipants: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  moreText: {
-    fontSize: 12,
+  deleteBillButton: {
+    padding: 4,
   },
   emptyState: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingVertical: 60,
   },
   emptyStateTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginTop: 16,
-    marginBottom: 8,
+    fontSize: 22,
+    fontWeight: "bold",
+    marginTop: 20,
+    marginBottom: 10,
   },
   emptyStateText: {
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
+    fontSize: 16,
+    textAlign: "center",
+    lineHeight: 24,
+    paddingHorizontal: 30
   },
   modalContainer: {
     flex: 1,
   },
   modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 20,
     borderBottomWidth: 1,
+    borderBottomColor: '#eee'
   },
   modalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  closeButton: {
-    padding: 4,
+    fontSize: 22,
+    fontWeight: "bold",
   },
   modalContent: {
-    flex: 1,
-    padding: 16,
+    padding: 20,
   },
   formSection: {
-    marginBottom: 20,
+    marginBottom: 24,
   },
   formLabel: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
     marginBottom: 8,
-  },
-  formSubLabel: {
-    fontSize: 14,
-    marginBottom: 12,
   },
   formInput: {
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    fontSize: 16,
+    fontSize: 18,
   },
   participantGenerator: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 12,
   },
   numberInput: {
@@ -980,126 +1004,91 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    fontSize: 16,
+    fontSize: 18,
   },
   generateButton: {
     paddingHorizontal: 20,
-    paddingVertical: 16,
     borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   generateButtonText: {
-    color: 'white',
+    color: "white",
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: "bold",
+    textAlign: 'center'
   },
   categorySelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
   },
   categorySelectorText: {
-    fontSize: 16,
-  },
-  categoriesList: {
-    flex: 1,
-  },
-  categoryOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  categoryOptionText: {
-    fontSize: 16,
+    fontSize: 18,
   },
   participantRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
-    marginBottom: 8,
-    gap: 8,
+    marginBottom: 10,
+    gap: 10,
   },
   participantNumber: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  participantIndex: {
-    fontSize: 12,
-    fontWeight: '600',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
   },
   participantNameInput: {
     flex: 2,
-    fontSize: 14,
-    padding: 8,
+    fontSize: 16,
+    padding: 4,
   },
   participantAmountInput: {
     flex: 1,
-    fontSize: 14,
-    padding: 8,
-    textAlign: 'right',
+    fontSize: 16,
+    padding: 4,
+    textAlign: "right",
+    fontWeight: 'bold'
   },
   splitSummary: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
+    borderTopColor: "#eee",
   },
   splitText: {
     fontSize: 14,
-    fontWeight: '500',
-  },
-  formActions: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 20,
-  },
-  cancelButton: {
-    flex: 1,
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
   },
   saveButton: {
-    flex: 1,
     padding: 16,
     borderRadius: 12,
-    alignItems: 'center',
+    alignItems: "center",
   },
   saveButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
+    color: "white",
+    fontSize: 18,
+    fontWeight: "bold",
   },
   createButton: {
-    padding: 16,
+    padding: 18,
     borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 20,
+    alignItems: "center",
+    marginTop: 10,
+    marginBottom: 40
   },
   createButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
+    color: "white",
+    fontSize: 20,
+    fontWeight: "bold",
   },
 });
 

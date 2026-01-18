@@ -24,12 +24,23 @@ export const Storage = {
         AsyncStorage.getItem(STORAGE_KEYS.BILL_GROUPS),
       ]);
 
-      return {
+      let data = {
         contacts: contacts ? JSON.parse(contacts) : [],
         transactions: transactions ? JSON.parse(transactions) : [],
         categories: categories ? JSON.parse(categories) : DEFAULT_CATEGORIES,
         billGroups: billGroups ? JSON.parse(billGroups) : [],
       };
+
+      // Ensure all participants in bill groups have unique IDs
+      data.billGroups = data.billGroups.map(billGroup => ({
+        ...billGroup,
+        participants: billGroup.participants.map((participant, index) => ({
+          ...participant,
+          id: participant.id || `participant-${billGroup.id}-${index}`
+        }))
+      }));
+
+      return data;
     } catch (error) {
       console.error('Error loading data:', error);
       return {
@@ -67,7 +78,7 @@ export const Storage = {
         transactions: [],
         createdAt: new Date().toISOString(),
       };
-      
+
       data.contacts.push(newContact);
       const success = await this.saveData(data);
       return success ? newContact : null;
@@ -99,7 +110,7 @@ export const Storage = {
         ...transaction,
         date: new Date().toISOString(),
       };
-      
+
       data.transactions.push(newTransaction);
       const success = await this.saveData(data);
       return success ? newTransaction : null;
@@ -122,27 +133,33 @@ export const Storage = {
 
   // Balance Calculations
   calculateBalance(transactions = [], contactId = null) {
-    const filteredTransactions = contactId 
+    const filteredTransactions = contactId
       ? transactions.filter(t => t.contactId === contactId)
       : transactions;
-    
+
     return filteredTransactions.reduce((balance, transaction) => {
-      if (transaction.type === 'lent') {
-        return balance + transaction.amount;
-      } else {
-        return balance - transaction.amount;
+      const type = (transaction.type || 'lent').toLowerCase();
+      const amount = Math.abs(transaction.amount || 0);
+
+      if (type === 'borrowed') {
+        return balance - amount;
       }
+      // Default to adding for 'lent' or unknown types (safe fallback)
+      return balance + amount;
     }, 0);
   },
 
   calculateSummary(transactions = []) {
     const summary = transactions.reduce((acc, transaction) => {
-      if (transaction.type === 'lent') {
-        acc.youGet += transaction.amount;
-        acc.totalBalance += transaction.amount;
+      const type = (transaction.type || 'lent').toLowerCase();
+      const amount = Math.abs(transaction.amount || 0);
+
+      if (type === 'borrowed') {
+        acc.youGive += amount;
+        acc.totalBalance -= amount;
       } else {
-        acc.youGive += transaction.amount;
-        acc.totalBalance -= transaction.amount;
+        acc.youGet += amount;
+        acc.totalBalance += amount;
       }
       return acc;
     }, { youGet: 0, youGive: 0, totalBalance: 0 });
@@ -192,14 +209,15 @@ export const Storage = {
     }
   },
 
-  // Security Methods
+  // Security Methods - REMOVED APPLOCK DEFAULT
   async getSecuritySettings() {
     try {
       const settings = await AsyncStorage.getItem(STORAGE_KEYS.SECURITY);
-      return settings ? JSON.parse(settings) : { appLock: false, privacyMode: false };
+      // Default only involves privacyMode now
+      return settings ? JSON.parse(settings) : { privacyMode: false };
     } catch (error) {
       console.error('Error getting security settings:', error);
-      return { appLock: false, privacyMode: false };
+      return { privacyMode: false };
     }
   },
 
@@ -249,6 +267,7 @@ export const Storage = {
         ...billGroup,
         participants: billGroup.participants.map(participant => ({
           ...participant,
+          id: participant.id || `participant-${Date.now()}-${Math.random()}`,
           paid: false,
           paidAmount: 0,
           remainingAmount: parseFloat(participant.amount),
@@ -256,7 +275,7 @@ export const Storage = {
         })),
         createdAt: new Date().toISOString(),
       };
-      
+
       data.billGroups.push(newBillGroup);
       await this.saveData(data);
       return newBillGroup;
@@ -286,16 +305,6 @@ export const Storage = {
     } catch (error) {
       console.error('Error exporting data:', error);
       return null;
-    }
-  },
-
-  async importData(jsonData) {
-    try {
-      const data = JSON.parse(jsonData);
-      return await this.saveData(data);
-    } catch (error) {
-      console.error('Error importing data:', error);
-      return false;
     }
   },
 

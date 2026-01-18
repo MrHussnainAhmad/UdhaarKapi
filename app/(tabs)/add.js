@@ -1,30 +1,36 @@
 // app/(tabs)/add.js
+
+//added keyboard avoiding view
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
-  SafeAreaView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Storage } from '../../utils/storage';
 
 const AddTransactionScreen = () => {
   const { colors } = useTheme();
   const router = useRouter();
-  
+
   const [contacts, setContacts] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [selectedContact, setSelectedContact] = useState(null);
-  const [transactionType, setTransactionType] = useState('lent');
+  // Refactored to boolean to prevent string errors
+  const [isLent, setIsLent] = useState(true);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [showContactModal, setShowContactModal] = useState(false);
@@ -32,6 +38,13 @@ const AddTransactionScreen = () => {
   const [newContactName, setNewContactName] = useState('');
   const [newContactPhone, setNewContactPhone] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [currency, setCurrency] = useState('PKR');
+
+  useFocusEffect(
+    useCallback(() => {
+      loadCurrency();
+    }, [])
+  );
 
   useEffect(() => {
     loadData();
@@ -42,11 +55,21 @@ const AddTransactionScreen = () => {
       const data = await Storage.loadData();
       setContacts(data.contacts);
       setTransactions(data.transactions);
+      await loadCurrency();
     } catch (error) {
       console.error('Error loading data:', error);
       Alert.alert('Error', 'Failed to load data');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadCurrency = async () => {
+    try {
+      const savedCurrency = await Storage.getCurrency();
+      setCurrency(savedCurrency);
+    } catch (error) {
+      console.error('Error loading currency:', error);
     }
   };
 
@@ -56,11 +79,11 @@ const AddTransactionScreen = () => {
       return;
     }
 
-    const newContact = await Storage.addContact({ 
+    const newContact = await Storage.addContact({
       name: newContactName.trim(),
       phone: newContactPhone.trim()
     });
-    
+
     if (newContact) {
       setContacts(prev => [...prev, newContact]);
       setSelectedContact(newContact);
@@ -88,16 +111,17 @@ const AddTransactionScreen = () => {
     const transactionData = {
       contactId: selectedContact.id,
       contactName: selectedContact.name,
-      type: transactionType,
+      type: isLent ? 'lent' : 'borrowed', // Explicitly set type based on boolean
       amount: parseFloat(amount),
       note: note.trim(),
+      currency: currency,
     };
 
     const newTransaction = await Storage.addTransaction(transactionData);
-    
+
     if (newTransaction) {
       Alert.alert(
-        'Success', 
+        'Success',
         `Transaction added successfully`,
         [
           {
@@ -129,7 +153,7 @@ const AddTransactionScreen = () => {
   };
 
   const formatCurrency = (amount) => {
-    return `Rs ${Math.abs(amount).toLocaleString()}`;
+    return `${currency} ${Math.abs(amount).toLocaleString()}`;
   };
 
   const renderContactItem = ({ item }) => {
@@ -146,9 +170,9 @@ const AddTransactionScreen = () => {
         }}
       >
         <View style={styles.contactModalLeft}>
-          <View 
+          <View
             style={[
-              styles.avatar, 
+              styles.avatar,
               { backgroundColor: isPositive ? colors.success : isNegative ? colors.danger : colors.primary }
             ]}
           >
@@ -177,276 +201,287 @@ const AddTransactionScreen = () => {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView style={styles.scrollView}>
-        {/* Transaction Type Selection */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.text }]}>Transaction Type</Text>
-          <View style={styles.typeContainer}>
-            <TouchableOpacity
-              style={[
-                styles.typeButton,
-                { backgroundColor: colors.card },
-                transactionType === 'lent' && { borderColor: colors.success, borderWidth: 2 }
-              ]}
-              onPress={() => setTransactionType('lent')}
-            >
-              <Ionicons 
-                name="arrow-down-circle" 
-                size={24} 
-                color={transactionType === 'lent' ? colors.success : colors.textSecondary} 
-              />
-              <Text style={[
-                styles.typeButtonText, 
-                { color: transactionType === 'lent' ? colors.success : colors.textSecondary }
-              ]}>
-                I Gave Money
-              </Text>
-              <Text style={[styles.typeButtonSubtext, { color: colors.textSecondary }]}>
-                They owe you
-              </Text>
-            </TouchableOpacity>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+    >
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollViewContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Transaction Type Selection */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: colors.text }]}>Transaction Type</Text>
+            <View style={styles.typeContainer}>
+              <TouchableOpacity
+                style={[
+                  styles.typeButton,
+                  { backgroundColor: colors.card },
+                  isLent && { borderColor: colors.success, borderWidth: 2 }
+                ]}
+                onPress={() => setIsLent(true)}
+              >
+                <Ionicons
+                  name="arrow-down-circle"
+                  size={24}
+                  color={isLent ? colors.success : colors.textSecondary}
+                />
+                <Text style={[
+                  styles.typeButtonText,
+                  { color: isLent ? colors.success : colors.textSecondary }
+                ]}>
+                  I Gave Money
+                </Text>
+                <Text style={[styles.typeButtonSubtext, { color: colors.textSecondary }]}>
+                  They owe you
+                </Text>
+              </TouchableOpacity>
 
+              <TouchableOpacity
+                style={[
+                  styles.typeButton,
+                  { backgroundColor: colors.card },
+                  !isLent && { borderColor: colors.danger, borderWidth: 2 }
+                ]}
+                onPress={() => setIsLent(false)}
+              >
+                <Ionicons
+                  name="arrow-up-circle"
+                  size={24}
+                  color={!isLent ? colors.danger : colors.textSecondary}
+                />
+                <Text style={[
+                  styles.typeButtonText,
+                  { color: !isLent ? colors.danger : colors.textSecondary }
+                ]}>
+                  I Took Money
+                </Text>
+                <Text style={[styles.typeButtonSubtext, { color: colors.textSecondary }]}>
+                  You owe them
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Contact Selection */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: colors.text }]}>Contact</Text>
             <TouchableOpacity
-              style={[
-                styles.typeButton,
-                { backgroundColor: colors.card },
-                transactionType === 'borrowed' && { borderColor: colors.danger, borderWidth: 2 }
-              ]}
-              onPress={() => setTransactionType('borrowed')}
+              style={[styles.contactSelector, { backgroundColor: colors.card, borderColor: colors.border }]}
+              onPress={() => setShowContactModal(true)}
             >
-              <Ionicons 
-                name="arrow-up-circle" 
-                size={24} 
-                color={transactionType === 'borrowed' ? colors.danger : colors.textSecondary} 
-              />
-              <Text style={[
-                styles.typeButtonText, 
-                { color: transactionType === 'borrowed' ? colors.danger : colors.textSecondary }
-              ]}>
-                I Took Money
-              </Text>
-              <Text style={[styles.typeButtonSubtext, { color: colors.textSecondary }]}>
-                You owe them
-              </Text>
+              {selectedContact ? (
+                <View style={styles.selectedContact}>
+                  <View
+                    style={[
+                      styles.avatar,
+                      {
+                        backgroundColor: colors.primary,
+                        marginRight: 12
+                      }
+                    ]}
+                  >
+                    <Text style={styles.avatarText}>{getInitials(selectedContact.name)}</Text>
+                  </View>
+                  <View>
+                    <Text style={[styles.selectedContactName, { color: colors.text }]}>
+                      {selectedContact.name}
+                    </Text>
+                    <Text style={[styles.selectedContactBalance, { color: colors.textSecondary }]}>
+                      Balance: {formatCurrency(getContactBalance(selectedContact.id))}
+                    </Text>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.contactPlaceholder}>
+                  <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
+                  <Text style={[styles.contactPlaceholderText, { color: colors.textSecondary }]}>
+                    Select a contact
+                  </Text>
+                </View>
+              )}
+              <Ionicons name="chevron-down" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
-        </View>
 
-        {/* Contact Selection */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.text }]}>Contact</Text>
-          <TouchableOpacity
-            style={[styles.contactSelector, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => setShowContactModal(true)}
-          >
-            {selectedContact ? (
-              <View style={styles.selectedContact}>
-                <View 
-                  style={[
-                    styles.avatar, 
-                    { 
-                      backgroundColor: colors.primary,
-                      marginRight: 12 
-                    }
-                  ]}
-                >
-                  <Text style={styles.avatarText}>{getInitials(selectedContact.name)}</Text>
-                </View>
-                <View>
-                  <Text style={[styles.selectedContactName, { color: colors.text }]}>
-                    {selectedContact.name}
-                  </Text>
-                  <Text style={[styles.selectedContactBalance, { color: colors.textSecondary }]}>
-                    Balance: {formatCurrency(getContactBalance(selectedContact.id))}
-                  </Text>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.contactPlaceholder}>
-                <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
-                <Text style={[styles.contactPlaceholderText, { color: colors.textSecondary }]}>
-                  Select a contact
-                </Text>
-              </View>
-            )}
-            <Ionicons name="chevron-down" size={20} color={colors.textSecondary} />
-          </TouchableOpacity>
-        </View>
+          {/* Amount Input */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: colors.text }]}>Amount ({currency})</Text>
+            <View style={[styles.amountContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.currencySymbol, { color: colors.textSecondary }]}>{currency}</Text>
+              <TextInput
+                style={[styles.amountInput, { color: colors.text }]}
+                placeholder={`Enter amount in ${currency}`}
+                placeholderTextColor={colors.textSecondary}
+                value={amount}
+                onChangeText={setAmount}
+                keyboardType="numeric"
+                returnKeyType="done"
+              />
+            </View>
+          </View>
 
-        {/* Amount Input */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.text }]}>Amount (Rs)</Text>
-          <View style={[styles.amountContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.currencySymbol, { color: colors.textSecondary }]}>Rs</Text>
+          {/* Note Input */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: colors.text }]}>Note (Optional)</Text>
             <TextInput
-              style={[styles.amountInput, { color: colors.text }]}
-              placeholder="Enter amount"
+              style={[styles.noteInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
+              placeholder="Add a note for this transaction"
               placeholderTextColor={colors.textSecondary}
-              value={amount}
-              onChangeText={setAmount}
-              keyboardType="numeric"
+              value={note}
+              onChangeText={setNote}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
               returnKeyType="done"
             />
           </View>
-        </View>
 
-        {/* Note Input */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.text }]}>Note (Optional)</Text>
-          <TextInput
-            style={[styles.noteInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
-            placeholder="Add a note for this transaction"
-            placeholderTextColor={colors.textSecondary}
-            value={note}
-            onChangeText={setNote}
-            multiline
-            numberOfLines={3}
-            textAlignVertical="top"
-            returnKeyType="done"
-          />
-        </View>
+          {/* Submit Button */}
+          <TouchableOpacity
+            style={[
+              styles.submitButton,
+              {
+                backgroundColor: isLent ? colors.success : colors.danger,
+                opacity: selectedContact && amount ? 1 : 0.5
+              }
+            ]}
+            onPress={handleSubmit}
+            disabled={!selectedContact || !amount}
+          >
+            <Ionicons
+              name={isLent ? 'arrow-down-circle' : 'arrow-up-circle'}
+              size={20}
+              color="white"
+            />
+            <Text style={styles.submitButtonText}>
+              {isLent ? 'I Gave Money' : 'I Took Money'}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
 
-        {/* Submit Button */}
-        <TouchableOpacity
-          style={[
-            styles.submitButton,
-            { 
-              backgroundColor: transactionType === 'lent' ? colors.success : colors.danger,
-              opacity: selectedContact && amount ? 1 : 0.5
-            }
-          ]}
-          onPress={handleSubmit}
-          disabled={!selectedContact || !amount}
+        {/* Add Contact Modal */}
+        <Modal
+          visible={showAddContactModal}
+          animationType="slide"
+          presentationStyle="pageSheet"
         >
-          <Ionicons 
-            name={transactionType === 'lent' ? 'arrow-down-circle' : 'arrow-up-circle'} 
-            size={20} 
-            color="white" 
-          />
-          <Text style={styles.submitButtonText}>
-            {transactionType === 'lent' ? 'I Gave Money' : 'I Took Money'}
-          </Text>
-        </TouchableOpacity>
-      </ScrollView>
-
-      {/* Add Contact Modal */}
-      <Modal
-        visible={showAddContactModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-      >
-        <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
-          <View style={[styles.modalHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Add New Contact</Text>
-            <TouchableOpacity
-              onPress={() => {
-                setShowAddContactModal(false);
-                setNewContactName('');
-                setNewContactPhone('');
-              }}
-              style={styles.closeButton}
-            >
-              <Ionicons name="close" size={24} color={colors.text} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView style={styles.addContactForm}>
-            <View style={styles.formSection}>
-              <Text style={[styles.formLabel, { color: colors.text }]}>Name *</Text>
-              <TextInput
-                style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
-                placeholder="Enter contact name"
-                placeholderTextColor={colors.textSecondary}
-                value={newContactName}
-                onChangeText={setNewContactName}
-                autoFocus
-              />
-            </View>
-
-            <View style={styles.formSection}>
-              <Text style={[styles.formLabel, { color: colors.text }]}>Phone Number (Optional)</Text>
-              <TextInput
-                style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
-                placeholder="Enter phone number"
-                placeholderTextColor={colors.textSecondary}
-                value={newContactPhone}
-                onChangeText={setNewContactPhone}
-                keyboardType="phone-pad"
-              />
-            </View>
-
-            <View style={styles.formActions}>
+          <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+            <View style={[styles.modalHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Add New Contact</Text>
               <TouchableOpacity
-                style={[styles.cancelButton, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => {
                   setShowAddContactModal(false);
                   setNewContactName('');
                   setNewContactPhone('');
                 }}
+                style={styles.closeButton}
               >
-                <Text style={[styles.cancelButtonText, { color: colors.text }]}>Cancel</Text>
+                <Ionicons name="close" size={24} color={colors.text} />
               </TouchableOpacity>
-              
+            </View>
+
+            <ScrollView style={styles.addContactForm}>
+              <View style={styles.formSection}>
+                <Text style={[styles.formLabel, { color: colors.text }]}>Name *</Text>
+                <TextInput
+                  style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
+                  placeholder="Enter contact name"
+                  placeholderTextColor={colors.textSecondary}
+                  value={newContactName}
+                  onChangeText={setNewContactName}
+                  autoFocus
+                />
+              </View>
+
+              <View style={styles.formSection}>
+                <Text style={[styles.formLabel, { color: colors.text }]}>Phone Number (Optional)</Text>
+                <TextInput
+                  style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
+                  placeholder="Enter phone number"
+                  placeholderTextColor={colors.textSecondary}
+                  value={newContactPhone}
+                  onChangeText={setNewContactPhone}
+                  keyboardType="phone-pad"
+                />
+              </View>
+
+              <View style={styles.formActions}>
+                <TouchableOpacity
+                  style={[styles.cancelButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  onPress={() => {
+                    setShowAddContactModal(false);
+                    setNewContactName('');
+                    setNewContactPhone('');
+                  }}
+                >
+                  <Text style={[styles.cancelButtonText, { color: colors.text }]}>Cancel</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.saveButton, { backgroundColor: colors.primary }]}
+                  onPress={handleAddContact}
+                  disabled={!newContactName.trim()}
+                >
+                  <Text style={styles.saveButtonText}>Add Contact</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
+
+        {/* Contact Selection Modal */}
+        <Modal
+          visible={showContactModal}
+          animationType="slide"
+          presentationStyle="pageSheet"
+        >
+          <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+            <View style={[styles.modalHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Select Contact</Text>
               <TouchableOpacity
-                style={[styles.saveButton, { backgroundColor: colors.primary }]}
-                onPress={handleAddContact}
-                disabled={!newContactName.trim()}
+                onPress={() => setShowContactModal(false)}
+                style={styles.closeButton}
               >
-                <Text style={styles.saveButtonText}>Add Contact</Text>
+                <Ionicons name="close" size={24} color={colors.text} />
               </TouchableOpacity>
             </View>
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
 
-      {/* Contact Selection Modal */}
-      <Modal
-        visible={showContactModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-      >
-        <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
-          <View style={[styles.modalHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Select Contact</Text>
+            {/* Add Contact Button in Contact Modal */}
             <TouchableOpacity
-              onPress={() => setShowContactModal(false)}
-              style={styles.closeButton}
+              style={[styles.addContactHeader, { backgroundColor: colors.primary }]}
+              onPress={() => setShowAddContactModal(true)}
             >
-              <Ionicons name="close" size={24} color={colors.text} />
+              <Ionicons name="person-add" size={20} color="white" />
+              <Text style={styles.addContactHeaderText}>Add New Contact</Text>
             </TouchableOpacity>
-          </View>
 
-          {/* Add Contact Button in Contact Modal */}
-          <TouchableOpacity
-            style={[styles.addContactHeader, { backgroundColor: colors.primary }]}
-            onPress={() => setShowAddContactModal(true)}
-          >
-            <Ionicons name="person-add" size={20} color="white" />
-            <Text style={styles.addContactHeaderText}>Add New Contact</Text>
-          </TouchableOpacity>
-
-          {contacts.length === 0 ? (
-            <View style={styles.emptyContacts}>
-              <Ionicons name="people-outline" size={64} color={colors.textSecondary} />
-              <Text style={[styles.emptyContactsTitle, { color: colors.text }]}>
-                No Contacts
-              </Text>
-              <Text style={[styles.emptyContactsText, { color: colors.textSecondary }]}>
-                Add your first contact to get started
-              </Text>
-            </View>
-          ) : (
-            <FlatList
-              data={contacts}
-              renderItem={renderContactItem}
-              keyExtractor={(item) => item.id}
-              style={styles.contactsList}
-            />
-          )}
-        </SafeAreaView>
-      </Modal>
-    </SafeAreaView>
+            {contacts.length === 0 ? (
+              <View style={styles.emptyContacts}>
+                <Ionicons name="people-outline" size={64} color={colors.textSecondary} />
+                <Text style={[styles.emptyContactsTitle, { color: colors.text }]}>
+                  No Contacts
+                </Text>
+                <Text style={[styles.emptyContactsText, { color: colors.textSecondary }]}>
+                  Add your first contact to get started
+                </Text>
+              </View>
+            ) : (
+              <FlatList
+                data={contacts}
+                renderItem={renderContactItem}
+                keyExtractor={(item) => item.id}
+                style={styles.contactsList}
+              />
+            )}
+          </SafeAreaView>
+        </Modal>
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -461,7 +496,10 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
+  },
+  scrollViewContent: {
     padding: 16,
+    flexGrow: 1,
   },
   section: {
     marginBottom: 24,

@@ -1,18 +1,18 @@
 // app/(tabs)/index.js
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Alert,
   FlatList,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Storage } from '../../utils/storage';
 
@@ -24,19 +24,29 @@ const HomeScreen = () => {
   const [summary, setSummary] = useState({ youGet: 0, youGive: 0, totalBalance: 0 });
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  
+  // ✅ Privacy Mode State
+  const [isPrivacyMode, setIsPrivacyMode] = useState(false);
 
   const loadData = async () => {
     try {
       setIsLoading(true);
-      const data = await Storage.loadData();
+      const [data, securitySettings] = await Promise.all([
+        Storage.loadData(),
+        Storage.getSecuritySettings()
+      ]);
+
       setContacts(data.contacts);
       setTransactions(data.transactions);
+      
+      // ✅ Load Privacy Setting
+      setIsPrivacyMode(securitySettings?.privacyMode || false);
       
       const summaryData = Storage.calculateSummary(data.transactions);
       setSummary(summaryData);
     } catch (error) {
       console.error('Error loading data:', error);
-      Alert.alert('Error', 'Failed to load data');
+      Alert.alert('Ghalti', 'Data load nahi hua');
     } finally {
       setIsLoading(false);
       setRefreshing(false);
@@ -56,40 +66,29 @@ const HomeScreen = () => {
 
   const handleDeleteContact = (contactId, contactName) => {
     Alert.alert(
-      'Delete Contact',
-      `Are you sure you want to delete ${contactName}? All related transactions will also be deleted.`,
+      'Delete?',
+      `${contactName} ko delete karna hai?`,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: 'Nahi', style: 'cancel' },
         {
-          text: 'Delete',
+          text: 'Haan',
           style: 'destructive',
           onPress: async () => {
             const success = await Storage.deleteContact(contactId);
-            if (success) {
-              loadData();
-            } else {
-              Alert.alert('Error', 'Failed to delete contact');
-            }
+            if (success) loadData();
           },
         },
       ]
     );
   };
 
-  const getInitials = (name) => {
-    return name
-      .split(' ')
-      .map(word => word[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
-  };
+  const getInitials = (name) => name ? name.charAt(0).toUpperCase() : '?';
 
-  const getContactBalance = (contactId) => {
-    return Storage.calculateBalance(transactions, contactId);
-  };
+  const getContactBalance = (contactId) => Storage.calculateBalance(transactions, contactId);
 
+  // ✅ Helper to Hide Money
   const formatCurrency = (amount) => {
+    if (isPrivacyMode) return '****'; // Hide if privacy mode is on
     return `Rs ${Math.abs(amount).toLocaleString()}`;
   };
 
@@ -104,69 +103,58 @@ const HomeScreen = () => {
 
     return (
       <TouchableOpacity
-        style={[styles.contactItem, { backgroundColor: colors.card, borderColor: colors.border }]}
+        style={[styles.contactItem, { backgroundColor: colors.card, shadowColor: colors.text }]}
         onPress={() => handleContactPress(item.id)}
         onLongPress={() => handleDeleteContact(item.id, item.name)}
-        delayLongPress={500}
+        activeOpacity={0.7}
       >
         <View style={styles.contactLeft}>
-          <View 
-            style={[
-              styles.avatar, 
-              { backgroundColor: isPositive ? colors.success : isNegative ? colors.danger : colors.primary }
-            ]}
-          >
+          <View style={[
+             styles.avatar, 
+             { backgroundColor: isPositive ? colors.success : isNegative ? colors.danger : colors.border }
+          ]}>
             <Text style={styles.avatarText}>{getInitials(item.name)}</Text>
           </View>
           <View style={styles.contactInfo}>
             <Text style={[styles.contactName, { color: colors.text }]}>{item.name}</Text>
-            <Text style={[styles.contactPhone, { color: colors.textSecondary }]}>
-              {item.phone || 'No phone number'}
+            <Text style={[styles.contactSub, { color: colors.textSecondary }]}>
+               {isPositive ? "Lene hain" : isNegative ? "Dene hain" : "Hisab Barabar"}
             </Text>
           </View>
         </View>
+        
         <View style={styles.contactRight}>
-          <Text 
-            style={[
-              styles.balance, 
-              { 
-                color: isPositive ? colors.success : isNegative ? colors.danger : colors.textSecondary 
-              }
-            ]}
-          >
-            {isPositive ? '+' : isNegative ? '-' : ''}{formatCurrency(balance)}
+          <Text style={[
+            styles.balanceAmount, 
+            { color: isPositive ? colors.success : isNegative ? colors.danger : colors.textSecondary }
+          ]}>
+            {formatCurrency(balance)}
           </Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
         </View>
       </TouchableOpacity>
     );
   };
 
-  const renderEmptyState = () => (
-    <View style={styles.emptyState}>
-      <Ionicons name="people-outline" size={64} color={colors.textSecondary} />
-      <Text style={[styles.emptyStateTitle, { color: colors.text }]}>
-        No Contacts Yet
-      </Text>
-      <Text style={[styles.emptyStateText, { color: colors.textSecondary }]}>
-        Add your first contact and transaction to get started
-      </Text>
-    </View>
-  );
-
-  const renderSummaryCard = (title, amount, color, icon) => (
-    <View style={[styles.summaryCard, { backgroundColor: colors.card }]}>
-      <View style={styles.summaryHeader}>
-        <Ionicons name={icon} size={20} color={color} />
-        <Text style={[styles.summaryTitle, { color: colors.textSecondary }]}>{title}</Text>
+  // Modern Summary Card Design
+  const renderSummaryCard = (title, amount, color, icon, type) => (
+    <View style={[styles.summaryCard, { backgroundColor: colors.card, shadowColor: color }]}>
+      <View style={[styles.iconContainer, { backgroundColor: color + '15' }]}>
+        <Ionicons name={icon} size={28} color={color} />
       </View>
-      <Text style={[styles.summaryAmount, { color }]}>{formatCurrency(amount)}</Text>
+      <View style={styles.cardTextContainer}>
+        <Text style={[styles.cardTitle, { color: colors.textSecondary }]}>{title}</Text>
+        <Text style={[styles.cardAmount, { color: color }]}>
+          {formatCurrency(amount)}
+        </Text>
+      </View>
     </View>
   );
 
   if (isLoading) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-        <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+        <View style={styles.center}>
           <Text style={{ color: colors.text }}>Loading...</Text>
         </View>
       </SafeAreaView>
@@ -177,199 +165,155 @@ const HomeScreen = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView 
         style={styles.scrollView}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        showsVerticalScrollIndicator={false}
       >
-        {/* Summary Section */}
-        <View style={styles.summaryGrid}>
-          {renderSummaryCard("You'll Get", summary.youGet, colors.success, 'arrow-down-circle')}
-          {renderSummaryCard("You'll Give", summary.youGive, colors.danger, 'arrow-up-circle')}
+        {/* Header Section */}
+        <View style={styles.headerContainer}>
+          <View>
+             <Text style={[styles.greeting, {color: colors.textSecondary}]}>Assalam-o-Alaikum,</Text>
+             <Text style={[styles.appName, {color: colors.text}]}>Udhaar Khata</Text>
+          </View>
+          {/* Privacy Toggle Indicator */}
+          {isPrivacyMode && (
+             <View style={{backgroundColor: colors.primary + '20', padding: 8, borderRadius: 20}}>
+                <Ionicons name="eye-off" size={20} color={colors.primary} />
+             </View>
+          )}
         </View>
-        
-        {/* Total Balance */}
-        <View style={[styles.totalBalance, { backgroundColor: colors.card }]}>
-          <Text style={[styles.totalBalanceLabel, { color: colors.textSecondary }]}>
-            Total Balance
+
+        {/* Main Balance Hero Card */}
+        <View style={[styles.heroCard, { backgroundColor: colors.primary, shadowColor: colors.primary }]}>
+          <Text style={styles.heroLabel}>Kul Bqaiya (Net Total)</Text>
+          <Text style={styles.heroAmount}>
+            {isPrivacyMode ? '****' : `Rs ${summary.totalBalance.toLocaleString()}`}
           </Text>
-          <Text 
-            style={[
-              styles.totalBalanceAmount,
-              { 
-                color: summary.totalBalance > 0 ? colors.success : 
-                       summary.totalBalance < 0 ? colors.danger : colors.text 
-              }
-            ]}
-          >
-            {formatCurrency(summary.totalBalance)}
-          </Text>
-          <Text style={[styles.totalBalanceNote, { color: colors.textSecondary }]}>
-            {summary.totalBalance > 0 ? 'You are owed' : 
-             summary.totalBalance < 0 ? 'You owe' : 'All settled up'}
+          <Text style={styles.heroStatus}>
+            {summary.totalBalance > 0 ? "Aapne logon se lene hain" : 
+             summary.totalBalance < 0 ? "Aapne logon ko dene hain" : "Sab Clear Hai"}
           </Text>
         </View>
 
-        {/* Contacts Section */}
-        <View style={styles.contactsSection}>
+        {/* Summary Grid */}
+        <View style={styles.gridContainer}>
+            {renderSummaryCard("Maine Lene Hain", summary.youGet, colors.success, 'arrow-down-circle')}
+            {renderSummaryCard("Maine Dene Hain", summary.youGive, colors.danger, 'arrow-up-circle')}
+        </View>
+
+        {/* Contacts List */}
+        <View style={styles.listContainer}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Contacts ({contacts.length})
-            </Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Log ({contacts.length})</Text>
+            {contacts.length > 0 && (
+                 <Text style={{color: colors.textSecondary, fontSize: 12}}>Recent</Text>
+            )}
           </View>
           
           {contacts.length === 0 ? (
-            renderEmptyState()
+            <View style={[styles.emptyState, { backgroundColor: colors.card }]}>
+              <Ionicons name="people" size={40} color={colors.textSecondary} />
+              <Text style={[styles.emptyText, { color: colors.text }]}>Koi banda add nahi hua</Text>
+              <Text style={{color: colors.textSecondary, fontSize: 12}}>Niche + button dabayein</Text>
+            </View>
           ) : (
             <FlatList
               data={contacts}
               renderItem={renderContactItem}
               keyExtractor={(item) => item.id}
               scrollEnabled={false}
-              showsVerticalScrollIndicator={false}
             />
           )}
         </View>
+        <View style={{height: 100}} />
       </ScrollView>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  summaryGrid: {
+  container: { flex: 1 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  scrollView: { flex: 1, paddingHorizontal: 20 },
+  
+  headerContainer: {
+    marginTop: 10,
+    marginBottom: 20,
     flexDirection: 'row',
-    padding: 16,
-    gap: 12,
+    justifyContent: 'space-between',
+    alignItems: 'center'
   },
+  greeting: { fontSize: 14, fontWeight: '500' },
+  appName: { fontSize: 24, fontWeight: '800' },
+
+  heroCard: {
+    borderRadius: 24,
+    padding: 24,
+    marginBottom: 20,
+    alignItems: 'center',
+    elevation: 8,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  heroLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1 },
+  heroAmount: { color: 'white', fontSize: 42, fontWeight: '800', marginVertical: 10 },
+  heroStatus: { color: 'white', fontSize: 14, fontWeight: '500', opacity: 0.9 },
+
+  gridContainer: { flexDirection: 'row', gap: 16, marginBottom: 24 },
   summaryCard: {
     flex: 1,
     padding: 16,
-    borderRadius: 12,
-    shadowColor: '#000',
+    borderRadius: 20,
+    elevation: 4,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    shadowRadius: 6,
+    justifyContent: 'space-between'
   },
-  summaryHeader: {
-    flexDirection: 'row',
+  iconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
-    gap: 6,
+    marginBottom: 12,
   },
-  summaryTitle: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  summaryAmount: {
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  totalBalance: {
-    alignItems: 'center',
-    padding: 20,
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 12,
-  },
-  totalBalanceLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    marginBottom: 4,
-  },
-  totalBalanceAmount: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  totalBalanceNote: {
-    fontSize: 12,
-  },
-  contactsSection: {
-    flex: 1,
-    padding: 16,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
+  cardTitle: { fontSize: 13, fontWeight: '600', marginBottom: 4 },
+  cardAmount: { fontSize: 20, fontWeight: '800' },
+
+  listContainer: { flex: 1 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  sectionTitle: { fontSize: 18, fontWeight: '700' },
+
   contactItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     padding: 16,
-    marginBottom: 8,
-    borderRadius: 12,
-    borderWidth: 1,
+    marginBottom: 12,
+    borderRadius: 18,
+    elevation: 2,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
   },
-  contactLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
+  contactLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: 'center',
-    marginRight: 12,
-  },
-  avatarText: {
-    color: 'white',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  contactInfo: {
-    flex: 1,
-  },
-  contactName: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-  contactPhone: {
-    fontSize: 12,
-  },
-  contactRight: {
-    alignItems: 'flex-end',
-  },
-  balance: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  emptyState: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
+    marginRight: 14,
   },
-  emptyStateTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyStateText: {
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
+  avatarText: { color: 'white', fontWeight: '700', fontSize: 18 },
+  contactInfo: { flex: 1 },
+  contactName: { fontSize: 16, fontWeight: '700', marginBottom: 2 },
+  contactSub: { fontSize: 12 },
+  contactRight: { alignItems: 'flex-end', gap: 4 },
+  balanceAmount: { fontSize: 16, fontWeight: '700' },
+
+  emptyState: { padding: 40, alignItems: 'center', borderRadius: 20, gap: 10 },
+  emptyText: { fontSize: 16, fontWeight: '600' },
 });
 
 export default HomeScreen;
