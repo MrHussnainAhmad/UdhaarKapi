@@ -2,8 +2,7 @@
   "expo": {
     "name": "UdhaarKapi",
     "slug": "udhaarkapi",
-    "version": "1.0.3",
-    "orientation": "portrait",
+    "version": "1.0.4",
     "icon": "./assets/images/icon.png",
     "scheme": "udhaarkapi",
     "userInterfaceStyle": "automatic",
@@ -12,9 +11,10 @@
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 3,
+      "versionCode": 4,
       "icon": "./assets/images/icon.png",
       "package": "com.hussnainahmadsahi.udhaarkapi",
+      "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "READ_EXTERNAL_STORAGE",
@@ -38,7 +38,8 @@
           }
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,

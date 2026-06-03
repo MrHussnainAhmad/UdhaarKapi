@@ -1,50 +1,61 @@
-# Welcome to your Expo app 👋
+# UdhaarKapi
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+UdhaarKapi is a private Expo / React Native app for tracking udhaar, personal balances, contacts, and shared expense splits.
 
-## Get started
+## Project Status
 
-1. Install dependencies
+- This repository is private/proprietary.
+- Do not copy, redistribute, publish, or reuse this code without permission from the owner.
+- Internal release notes such as `releasenote.txt` are intentionally excluded from Git.
 
-   ```bash
-   npm install
-   ```
+## Privacy Notes
 
-2. Start the app
+- The app stores user data locally on the device using AsyncStorage.
+- Contact names, phone numbers, transactions, categories, bill groups, and settings are not sent to a backend by this codebase.
+- Privacy Mode hides sensitive amounts on the home screen, but it is a UI privacy feature, not encrypted storage.
+- Avoid committing test data, screenshots, keys, credentials, or private release notes.
 
-   ```bash
-   npx expo start
-   ```
+## Tech Stack
 
-In the output, you'll find options to open the app in a
+- Expo SDK 54
+- React Native
+- Expo Router
+- AsyncStorage
+- EAS Build for Android release builds
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Setup
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Install dependencies:
 
 ```bash
-npm run reset-project
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Start development:
 
-## Learn more
+```bash
+npx expo start
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+Run project checks:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npx expo-doctor
+npm run lint
+```
 
-## Join the community
+## Release Notes
 
-Join our community of developers creating universal apps.
+- App version is managed in `app.json`, `package.json`, and `package-lock.json`.
+- Android `versionCode` is auto-incremented by EAS production builds because `eas.json` has `autoIncrement` enabled.
+- Use EAS for production Android builds:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+npx eas build --profile production --platform android
+```
+
+## Ownership
+
+Owner: `hussnainahmadsahi`
+
+All rights reserved unless explicit permission is given.

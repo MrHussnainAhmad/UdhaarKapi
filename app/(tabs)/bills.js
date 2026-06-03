@@ -572,15 +572,14 @@ const BillsScreen = () => {
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
             <View style={[styles.modalContainer, { backgroundColor: colors.background, borderTopLeftRadius: 20, borderTopRightRadius: 20 }]}>
-              <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+              <View style={[styles.modalHeader, { backgroundColor: colors.card }]}>
                 <Text style={[styles.modalTitle, { color: colors.text }]}>
                   Nayi Category
                 </Text>
                 <TouchableOpacity
                   onPress={() => setShowAddCategoryModal(false)}
-                  style={styles.closeButton}
                 >
-                  <Ionicons name="close-circle" size={30} color={colors.danger} />
+                  <Ionicons name="close-circle" size={32} color={colors.danger} />
                 </TouchableOpacity>
               </View>
 

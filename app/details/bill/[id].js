@@ -447,7 +447,7 @@ const BillDetailScreen = () => {
                       <Text style={[styles.participantLabel, { color: colors.text }]}>
                         Kiske paise aye?
                       </Text>
-                      <Text style={[styles.participantName, { color: colors.primary }]}>
+                      <Text style={[styles.settlementParticipantName, { color: colors.primary }]}>
                         {selectedParticipant.name}
                       </Text>
                       
@@ -777,7 +777,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     textAlign: 'center',
   },
-  participantName: {
+  settlementParticipantName: {
     fontSize: 24,
     fontWeight: 'bold',
     marginBottom: 12,
