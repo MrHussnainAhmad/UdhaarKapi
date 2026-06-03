@@ -39,12 +39,17 @@ const BillsScreen = () => {
     category: "Other",
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [currency, setCurrency] = useState('PKR');
 
   const loadData = async () => {
     try {
-      const data = await Storage.loadData();
+      const [data, savedCurrency] = await Promise.all([
+        Storage.loadData(),
+        Storage.getCurrency()
+      ]);
       setCategories(data.categories || []);
       setBillGroups(data.billGroups || []);
+      setCurrency(savedCurrency || 'PKR');
     } catch (error) {
       console.error("Error loading data:", error);
       Alert.alert("Ghalti", "Data load nahi hua");
@@ -224,7 +229,7 @@ const BillsScreen = () => {
     const participants = Array.from(
       { length: numParticipants },
       (_, index) => ({
-        id: `participant-${Date.now()}-${index}`, 
+        id: `participant-${Date.now()}-${index}`,
         name: `Banda ${index + 1}`,
         amount: equalShare.toFixed(2),
         paid: false,
@@ -260,20 +265,20 @@ const BillsScreen = () => {
   };
 
   const formatCurrency = (amount) => {
-    return `Rs ${parseFloat(amount).toLocaleString()}`;
+    return `{currency} ${parseFloat(amount).toLocaleString()}`;
   };
 
   // Helper for pinglish categories
   const getCategoryPinglish = (cat) => {
-      switch(cat) {
-          case "Food": return "Khana Peena";
-          case "Travel": return "Safar / Kiraya";
-          case "Shopping": return "Kharidari";
-          case "Medical": return "Dawaii";
-          case "Rent": return "Rent / Bill";
-          case "Other": return "Deegar";
-          default: return cat;
-      }
+    switch (cat) {
+      case "Food": return "Khana Peena";
+      case "Travel": return "Safar / Kiraya";
+      case "Shopping": return "Kharidari";
+      case "Medical": return "Dawaii";
+      case "Rent": return "Rent / Bill";
+      case "Other": return "Deegar";
+      default: return cat;
+    }
   };
 
   const renderCategoryItem = ({ item }) => {
@@ -396,15 +401,15 @@ const BillsScreen = () => {
             />
           </View>
         </View>
-        
-        <View style={{flexDirection: 'row', justifyContent: 'space-between', marginTop: 10}}>
-             <Text style={{color: colors.primary, fontWeight: 'bold'}}>Tafseel Dekhein &gt;</Text>
-             <TouchableOpacity
-              onPress={() => handleDeleteBill(item.id, item.title)}
-              style={styles.deleteBillButton}
-            >
-              <Ionicons name="trash" size={20} color={colors.danger} />
-            </TouchableOpacity>
+
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
+          <Text style={{ color: colors.primary, fontWeight: 'bold' }}>Tafseel Dekhein &gt;</Text>
+          <TouchableOpacity
+            onPress={() => handleDeleteBill(item.id, item.title)}
+            style={styles.deleteBillButton}
+          >
+            <Ionicons name="trash" size={20} color={colors.danger} />
+          </TouchableOpacity>
         </View>
       </TouchableOpacity>
     );
@@ -423,373 +428,373 @@ const BillsScreen = () => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.container}>
-          {/* Tab Header */}
-          <View style={[styles.tabHeader, { backgroundColor: colors.card }]}>
-            <TouchableOpacity
+        {/* Tab Header */}
+        <View style={[styles.tabHeader, { backgroundColor: colors.card }]}>
+          <TouchableOpacity
+            style={[
+              styles.tabButton,
+              activeTab === "categories" && {
+                borderBottomColor: colors.primary,
+                borderBottomWidth: 4,
+              },
+            ]}
+            onPress={() => setActiveTab("categories")}
+          >
+            <Text
               style={[
-                styles.tabButton,
-                activeTab === "categories" && {
-                  borderBottomColor: colors.primary,
-                  borderBottomWidth: 4,
+                styles.tabButtonText,
+                {
+                  color:
+                    activeTab === "categories"
+                      ? colors.primary
+                      : colors.textSecondary,
+                  fontWeight: activeTab === "categories" ? 'bold' : 'normal'
                 },
               ]}
-              onPress={() => setActiveTab("categories")}
             >
-              <Text
-                style={[
-                  styles.tabButtonText,
-                  {
-                    color:
-                      activeTab === "categories"
-                        ? colors.primary
-                        : colors.textSecondary,
-                    fontWeight: activeTab === "categories" ? 'bold' : 'normal'
-                  },
-                ]}
-              >
-                Qismein (Categories)
-              </Text>
-            </TouchableOpacity>
+              Qismein (Categories)
+            </Text>
+          </TouchableOpacity>
 
-            <TouchableOpacity
+          <TouchableOpacity
+            style={[
+              styles.tabButton,
+              activeTab === "bills" && {
+                borderBottomColor: colors.primary,
+                borderBottomWidth: 4,
+              },
+            ]}
+            onPress={() => setActiveTab("bills")}
+          >
+            <Text
               style={[
-                styles.tabButton,
-                activeTab === "bills" && {
-                  borderBottomColor: colors.primary,
-                  borderBottomWidth: 4,
+                styles.tabButtonText,
+                {
+                  color:
+                    activeTab === "bills"
+                      ? colors.primary
+                      : colors.textSecondary,
+                  fontWeight: activeTab === "bills" ? 'bold' : 'normal'
                 },
               ]}
-              onPress={() => setActiveTab("bills")}
             >
-              <Text
-                style={[
-                  styles.tabButtonText,
-                  {
-                    color:
-                      activeTab === "bills"
-                        ? colors.primary
-                        : colors.textSecondary,
-                     fontWeight: activeTab === "bills" ? 'bold' : 'normal'
-                  },
-                ]}
-              >
-                Kharcha Batwara
+              Kharcha Batwara
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {activeTab === "categories" ? (
+          <View style={styles.tabContent}>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Kharchay Ki Qismein
               </Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.addButton,
+                  { backgroundColor: colors.primary },
+                ]}
+                onPress={() => setShowAddCategoryModal(true)}
+              >
+                <Ionicons name="add" size={20} color="white" />
+                <Text style={styles.addButtonText}>Nayi Qism</Text>
+              </TouchableOpacity>
+            </View>
+
+            <FlatList
+              data={categories}
+              renderItem={renderCategoryItem}
+              keyExtractor={(item) => item}
+              style={styles.list}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 100 }}
+            />
           </View>
+        ) : (
+          <View style={styles.tabContent}>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Doston Ka Kharcha
+              </Text>
+              <TouchableOpacity
+                style={[
+                  styles.addButton,
+                  { backgroundColor: colors.primary },
+                ]}
+                onPress={() => setShowAddBillModal(true)}
+              >
+                <Ionicons name="add" size={20} color="white" />
+                <Text style={styles.addButtonText}>Naya Bill</Text>
+              </TouchableOpacity>
+            </View>
 
-          {activeTab === "categories" ? (
-            <View style={styles.tabContent}>
-              <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  Kharchay Ki Qismein
-                </Text>
-                <TouchableOpacity
-                  style={[
-                    styles.addButton,
-                    { backgroundColor: colors.primary },
-                  ]}
-                  onPress={() => setShowAddCategoryModal(true)}
+            {billGroups.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Ionicons
+                  name="receipt-outline"
+                  size={80}
+                  color={colors.textSecondary}
+                />
+                <Text
+                  style={[styles.emptyStateTitle, { color: colors.text }]}
                 >
-                  <Ionicons name="add" size={20} color="white" />
-                  <Text style={styles.addButtonText}>Nayi Qism</Text>
-                </TouchableOpacity>
+                  Koi Bill Nahi Hai
+                </Text>
+                <Text
+                  style={[
+                    styles.emptyStateText,
+                    { color: colors.textSecondary },
+                  ]}
+                >
+                  Jab sab doston ne mil kar khana khaya ho ya safar kia ho, to yahan hisaab karein.
+                </Text>
               </View>
-
+            ) : (
               <FlatList
-                data={categories}
-                renderItem={renderCategoryItem}
-                keyExtractor={(item) => item}
+                data={billGroups}
+                renderItem={renderBillItem}
+                keyExtractor={(item) => item.id}
                 style={styles.list}
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={{paddingBottom: 100}}
+                contentContainerStyle={{ paddingBottom: 100 }}
               />
-            </View>
-          ) : (
-            <View style={styles.tabContent}>
-              <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  Doston Ka Kharcha
-                </Text>
-                <TouchableOpacity
-                  style={[
-                    styles.addButton,
-                    { backgroundColor: colors.primary },
-                  ]}
-                  onPress={() => setShowAddBillModal(true)}
-                >
-                  <Ionicons name="add" size={20} color="white" />
-                  <Text style={styles.addButtonText}>Naya Bill</Text>
-                </TouchableOpacity>
-              </View>
+            )}
+          </View>
+        )}
 
-              {billGroups.length === 0 ? (
-                <View style={styles.emptyState}>
-                  <Ionicons
-                    name="receipt-outline"
-                    size={80}
-                    color={colors.textSecondary}
-                  />
-                  <Text
-                    style={[styles.emptyStateTitle, { color: colors.text }]}
-                  >
-                    Koi Bill Nahi Hai
-                  </Text>
-                  <Text
-                    style={[
-                      styles.emptyStateText,
-                      { color: colors.textSecondary },
-                    ]}
-                  >
-                    Jab sab doston ne mil kar khana khaya ho ya safar kia ho, to yahan hisaab karein.
-                  </Text>
-                </View>
-              ) : (
-                <FlatList
-                  data={billGroups}
-                  renderItem={renderBillItem}
-                  keyExtractor={(item) => item.id}
-                  style={styles.list}
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={{paddingBottom: 100}}
-                />
-              )}
-            </View>
-          )}
-
-          {/* Add Category Modal */}
-          <Modal
-            visible={showAddCategoryModal}
-            animationType="slide"
-            presentationStyle="overFullScreen"
-            transparent={true}
-            onRequestClose={() => setShowAddCategoryModal(false)}
-          >
-             <View style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end'}}>
-                <View style={[styles.modalContainer, { backgroundColor: colors.background, borderTopLeftRadius: 20, borderTopRightRadius: 20 }]}>
-                  <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-                    <Text style={[styles.modalTitle, { color: colors.text }]}>
-                      Nayi Category
-                    </Text>
-                    <TouchableOpacity
-                      onPress={() => setShowAddCategoryModal(false)}
-                      style={styles.closeButton}
-                    >
-                      <Ionicons name="close-circle" size={30} color={colors.danger} />
-                    </TouchableOpacity>
-                  </View>
-
-                  <View style={{padding: 20}}>
-                    <Text style={[styles.formLabel, { color: colors.text }]}>
-                      Category Ka Naam
-                    </Text>
-                    <TextInput
-                      style={[styles.formInput, { color: colors.text, borderColor: colors.border }]}
-                      placeholder="Jaise: Internet Bill, Bike Repair..."
-                      placeholderTextColor={colors.textSecondary}
-                      value={newCategoryName}
-                      onChangeText={setNewCategoryName}
-                      autoFocus
-                    />
-                    
-                    <TouchableOpacity
-                      style={[styles.saveButton, { backgroundColor: colors.primary, marginTop: 20 }]}
-                      onPress={handleAddCategory}
-                    >
-                      <Text style={styles.saveButtonText}>Add Karein</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <View style={{height: 300}} /> 
-                </View>
-            </View>
-          </Modal>
-
-          {/* Add Bill Modal - Full Screen */}
-          <Modal
-            visible={showAddBillModal}
-            animationType="slide"
-            presentationStyle="pageSheet"
-          >
-            <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
-              <View style={[styles.modalHeader, { backgroundColor: colors.card }]}>
+        {/* Add Category Modal */}
+        <Modal
+          visible={showAddCategoryModal}
+          animationType="slide"
+          presentationStyle="overFullScreen"
+          transparent={true}
+          onRequestClose={() => setShowAddCategoryModal(false)}
+        >
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+            <View style={[styles.modalContainer, { backgroundColor: colors.background, borderTopLeftRadius: 20, borderTopRightRadius: 20 }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
                 <Text style={[styles.modalTitle, { color: colors.text }]}>
-                  Naya Bill Banayein
+                  Nayi Category
                 </Text>
                 <TouchableOpacity
-                  onPress={() => setShowAddBillModal(false)}
+                  onPress={() => setShowAddCategoryModal(false)}
+                  style={styles.closeButton}
                 >
-                  <Ionicons name="close-circle" size={32} color={colors.danger} />
+                  <Ionicons name="close-circle" size={30} color={colors.danger} />
                 </TouchableOpacity>
               </View>
 
-              <KeyboardAvoidingView 
-                style={styles.container}
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-              >
-                <ScrollView style={styles.modalContent}>
-                  {/* Bill Title */}
-                  <View style={styles.formSection}>
-                    <Text style={[styles.formLabel, { color: colors.text }]}>
-                      Kis Cheez Ka Kharcha? *
-                    </Text>
-                    <TextInput
-                      style={[styles.formInput, { color: colors.text, borderColor: colors.border }]}
-                      placeholder="Jaise: Doston ki party..."
-                      placeholderTextColor={colors.textSecondary}
-                      value={newBill.title}
-                      onChangeText={(text) => setNewBill((prev) => ({ ...prev, title: text }))}
-                    />
-                  </View>
+              <View style={{ padding: 20 }}>
+                <Text style={[styles.formLabel, { color: colors.text }]}>
+                  Category Ka Naam
+                </Text>
+                <TextInput
+                  style={[styles.formInput, { color: colors.text, borderColor: colors.border }]}
+                  placeholder="Jaise: Internet Bill, Bike Repair..."
+                  placeholderTextColor={colors.textSecondary}
+                  value={newCategoryName}
+                  onChangeText={setNewCategoryName}
+                  autoFocus
+                />
 
-                  {/* Total Amount */}
-                  <View style={styles.formSection}>
-                    <Text style={[styles.formLabel, { color: colors.text }]}>
-                      Kul Kitne Paise Lage? *
-                    </Text>
+                <TouchableOpacity
+                  style={[styles.saveButton, { backgroundColor: colors.primary, marginTop: 20 }]}
+                  onPress={handleAddCategory}
+                >
+                  <Text style={styles.saveButtonText}>Add Karein</Text>
+                </TouchableOpacity>
+              </View>
+              <View style={{ height: 300 }} />
+            </View>
+          </View>
+        </Modal>
+
+        {/* Add Bill Modal - Full Screen */}
+        <Modal
+          visible={showAddBillModal}
+          animationType="slide"
+          presentationStyle="pageSheet"
+        >
+          <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+            <View style={[styles.modalHeader, { backgroundColor: colors.card }]}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>
+                Naya Bill Banayein
+              </Text>
+              <TouchableOpacity
+                onPress={() => setShowAddBillModal(false)}
+              >
+                <Ionicons name="close-circle" size={32} color={colors.danger} />
+              </TouchableOpacity>
+            </View>
+
+            <KeyboardAvoidingView
+              style={styles.container}
+              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            >
+              <ScrollView style={styles.modalContent}>
+                {/* Bill Title */}
+                <View style={styles.formSection}>
+                  <Text style={[styles.formLabel, { color: colors.text }]}>
+                    Kis Cheez Ka Kharcha? *
+                  </Text>
+                  <TextInput
+                    style={[styles.formInput, { color: colors.text, borderColor: colors.border }]}
+                    placeholder="Jaise: Doston ki party..."
+                    placeholderTextColor={colors.textSecondary}
+                    value={newBill.title}
+                    onChangeText={(text) => setNewBill((prev) => ({ ...prev, title: text }))}
+                  />
+                </View>
+
+                {/* Total Amount */}
+                <View style={styles.formSection}>
+                  <Text style={[styles.formLabel, { color: colors.text }]}>
+                    Kul Kitne Paise Lage? *
+                  </Text>
+                  <TextInput
+                    style={[styles.formInput, { color: colors.text, borderColor: colors.border, fontSize: 22, fontWeight: 'bold' }]}
+                    placeholder="0"
+                    placeholderTextColor={colors.textSecondary}
+                    value={newBill.totalAmount}
+                    onChangeText={(text) => setNewBill((prev) => ({ ...prev, totalAmount: text }))}
+                    keyboardType="numeric"
+                  />
+                </View>
+
+                {/* Number of Participants */}
+                <View style={styles.formSection}>
+                  <Text style={[styles.formLabel, { color: colors.text }]}>
+                    Kitne Log Thay? *
+                  </Text>
+                  <View style={styles.participantGenerator}>
                     <TextInput
-                      style={[styles.formInput, { color: colors.text, borderColor: colors.border, fontSize: 22, fontWeight: 'bold' }]}
-                      placeholder="0"
+                      style={[styles.numberInput, { color: colors.text, borderColor: colors.border }]}
+                      placeholder="Number likhein"
                       placeholderTextColor={colors.textSecondary}
-                      value={newBill.totalAmount}
-                      onChangeText={(text) => setNewBill((prev) => ({ ...prev, totalAmount: text }))}
+                      value={newBill.numberOfParticipants}
+                      onChangeText={(text) => setNewBill((prev) => ({ ...prev, numberOfParticipants: text, }))}
                       keyboardType="numeric"
                     />
-                  </View>
-
-                  {/* Number of Participants */}
-                  <View style={styles.formSection}>
-                    <Text style={[styles.formLabel, { color: colors.text }]}>
-                      Kitne Log Thay? *
-                    </Text>
-                    <View style={styles.participantGenerator}>
-                      <TextInput
-                        style={[styles.numberInput, { color: colors.text, borderColor: colors.border }]}
-                        placeholder="Number likhein"
-                        placeholderTextColor={colors.textSecondary}
-                        value={newBill.numberOfParticipants}
-                        onChangeText={(text) => setNewBill((prev) => ({...prev, numberOfParticipants: text,}))}
-                        keyboardType="numeric"
-                      />
-                      <TouchableOpacity
-                        style={[styles.generateButton, { backgroundColor: colors.primary }]}
-                        onPress={generateParticipants}
-                      >
-                        <Text style={styles.generateButtonText}>Hisaab Karein</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                  
-                   {/* Category Selection */}
-                  <View style={styles.formSection}>
-                    <Text style={[styles.formLabel, { color: colors.text }]}>Category</Text>
                     <TouchableOpacity
-                      style={[styles.categorySelector, { borderColor: colors.border, backgroundColor: colors.card }]}
-                      onPress={() => setShowCategorySelectModal(true)}
+                      style={[styles.generateButton, { backgroundColor: colors.primary }]}
+                      onPress={generateParticipants}
                     >
-                      <Text style={[styles.categorySelectorText, { color: colors.text }]}>
-                        {getCategoryPinglish(newBill.category)}
-                      </Text>
-                      <Ionicons name="chevron-down" size={24} color={colors.textSecondary} />
+                      <Text style={styles.generateButtonText}>Hisaab Karein</Text>
                     </TouchableOpacity>
                   </View>
+                </View>
 
-                  {/* Participants List */}
-                  {newBill.participants.length > 0 && (
-                    <View style={styles.formSection}>
-                      <Text style={[styles.formLabel, { color: colors.text, fontSize: 20, marginTop: 10 }]}>
-                        Logon Ke Naam Aur Paise
-                      </Text>
-                      
-                      {newBill.participants.map((participant, index) => (
-                        <View
-                          key={participant.id}
-                          style={[styles.participantRow, { backgroundColor: colors.card, borderColor: colors.border }]}
-                        >
-                          <View style={[styles.participantNumber, {backgroundColor: colors.primary}]}>
-                            <Text style={{color: 'white', fontWeight: 'bold'}}>{index + 1}</Text>
-                          </View>
-                          <TextInput
-                            style={[styles.participantNameInput, { color: colors.text }]}
-                            placeholder={`Banda ${index + 1}`}
-                            placeholderTextColor={colors.textSecondary}
-                            value={participant.name}
-                            onChangeText={(text) => updateParticipant(index, "name", text)}
-                          />
-                          <TextInput
-                            style={[styles.participantAmountInput, { color: colors.text }]}
-                            value={participant.amount.toString()}
-                            onChangeText={(text) => updateParticipant(index, "amount", text)}
-                            keyboardType="numeric"
-                          />
-                        </View>
-                      ))}
-
-                      <View style={styles.splitSummary}>
-                        <Text style={[styles.splitText, { color: colors.textSecondary }]}>
-                          Total Jor: {formatCurrency(calculateTotalSplit())}
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: 14,
-                            fontWeight: 'bold',
-                            color: Math.abs(calculateTotalSplit() - parseFloat(newBill.totalAmount || 0)) < 0.1
-                                  ? colors.success : colors.danger
-                          }}
-                        >
-                          {Math.abs(calculateTotalSplit() - parseFloat(newBill.totalAmount || 0)) < 0.1
-                            ? "✓ Hisaab Barabar Hai"
-                            : "⚠ Hisaab Match Nahi Kar Raha"}
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-
+                {/* Category Selection */}
+                <View style={styles.formSection}>
+                  <Text style={[styles.formLabel, { color: colors.text }]}>Category</Text>
                   <TouchableOpacity
-                    style={[
-                      styles.createButton,
-                      {
-                        backgroundColor: colors.primary,
-                        opacity: (newBill.title && newBill.totalAmount && newBill.participants.length > 0) ? 1 : 0.5,
-                      },
-                    ]}
-                    onPress={handleAddBill}
-                    disabled={!newBill.title || !newBill.totalAmount || newBill.participants.length === 0}
+                    style={[styles.categorySelector, { borderColor: colors.border, backgroundColor: colors.card }]}
+                    onPress={() => setShowCategorySelectModal(true)}
                   >
-                    <Text style={styles.createButtonText}>Bill Save Karein</Text>
+                    <Text style={[styles.categorySelectorText, { color: colors.text }]}>
+                      {getCategoryPinglish(newBill.category)}
+                    </Text>
+                    <Ionicons name="chevron-down" size={24} color={colors.textSecondary} />
                   </TouchableOpacity>
-                  
-                  <View style={{height: 50}} />
-                </ScrollView>
-              </KeyboardAvoidingView>
-            </SafeAreaView>
-          </Modal>
+                </View>
 
-          {/* Category Select Modal */}
-          <Modal
-            visible={showCategorySelectModal}
-            animationType="slide"
-            presentationStyle="pageSheet"
-          >
-             <View style={{flex: 1, backgroundColor: colors.background, padding: 20}}>
-                <Text style={{fontSize: 24, fontWeight: 'bold', marginBottom: 20, color: colors.text}}>Category Chunein</Text>
-                <FlatList 
-                    data={categories}
-                    keyExtractor={(item) => item}
-                    renderItem={({item}) => (
-                        <TouchableOpacity 
-                            style={{padding: 20, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', justifyContent: 'space-between'}}
-                            onPress={() => selectCategory(item)}
-                        >
-                            <Text style={{fontSize: 18, color: colors.text}}>{getCategoryPinglish(item)}</Text>
-                            {newBill.category === item && <Ionicons name="checkmark" size={24} color={colors.primary} />}
-                        </TouchableOpacity>
-                    )}
-                />
-                <TouchableOpacity style={{marginTop: 20, alignSelf: 'center'}} onPress={() => setShowCategorySelectModal(false)}>
-                    <Text style={{color: colors.danger, fontSize: 18}}>Band Karein</Text>
+                {/* Participants List */}
+                {newBill.participants.length > 0 && (
+                  <View style={styles.formSection}>
+                    <Text style={[styles.formLabel, { color: colors.text, fontSize: 20, marginTop: 10 }]}>
+                      Logon Ke Naam Aur Paise
+                    </Text>
+
+                    {newBill.participants.map((participant, index) => (
+                      <View
+                        key={participant.id}
+                        style={[styles.participantRow, { backgroundColor: colors.card, borderColor: colors.border }]}
+                      >
+                        <View style={[styles.participantNumber, { backgroundColor: colors.primary }]}>
+                          <Text style={{ color: 'white', fontWeight: 'bold' }}>{index + 1}</Text>
+                        </View>
+                        <TextInput
+                          style={[styles.participantNameInput, { color: colors.text }]}
+                          placeholder={`Banda ${index + 1}`}
+                          placeholderTextColor={colors.textSecondary}
+                          value={participant.name}
+                          onChangeText={(text) => updateParticipant(index, "name", text)}
+                        />
+                        <TextInput
+                          style={[styles.participantAmountInput, { color: colors.text }]}
+                          value={participant.amount.toString()}
+                          onChangeText={(text) => updateParticipant(index, "amount", text)}
+                          keyboardType="numeric"
+                        />
+                      </View>
+                    ))}
+
+                    <View style={styles.splitSummary}>
+                      <Text style={[styles.splitText, { color: colors.textSecondary }]}>
+                        Total Jor: {formatCurrency(calculateTotalSplit())}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 14,
+                          fontWeight: 'bold',
+                          color: Math.abs(calculateTotalSplit() - parseFloat(newBill.totalAmount || 0)) < 0.1
+                            ? colors.success : colors.danger
+                        }}
+                      >
+                        {Math.abs(calculateTotalSplit() - parseFloat(newBill.totalAmount || 0)) < 0.1
+                          ? "✓ Hisaab Barabar Hai"
+                          : "⚠ Hisaab Match Nahi Kar Raha"}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                <TouchableOpacity
+                  style={[
+                    styles.createButton,
+                    {
+                      backgroundColor: colors.primary,
+                      opacity: (newBill.title && newBill.totalAmount && newBill.participants.length > 0) ? 1 : 0.5,
+                    },
+                  ]}
+                  onPress={handleAddBill}
+                  disabled={!newBill.title || !newBill.totalAmount || newBill.participants.length === 0}
+                >
+                  <Text style={styles.createButtonText}>Bill Save Karein</Text>
                 </TouchableOpacity>
-             </View>
-          </Modal>
+
+                <View style={{ height: 50 }} />
+              </ScrollView>
+            </KeyboardAvoidingView>
+          </SafeAreaView>
+        </Modal>
+
+        {/* Category Select Modal */}
+        <Modal
+          visible={showCategorySelectModal}
+          animationType="slide"
+          presentationStyle="pageSheet"
+        >
+          <View style={{ flex: 1, backgroundColor: colors.background, padding: 20 }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', marginBottom: 20, color: colors.text }}>Category Chunein</Text>
+            <FlatList
+              data={categories}
+              keyExtractor={(item) => item}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={{ padding: 20, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', justifyContent: 'space-between' }}
+                  onPress={() => selectCategory(item)}
+                >
+                  <Text style={{ fontSize: 18, color: colors.text }}>{getCategoryPinglish(item)}</Text>
+                  {newBill.category === item && <Ionicons name="checkmark" size={24} color={colors.primary} />}
+                </TouchableOpacity>
+              )}
+            />
+            <TouchableOpacity style={{ marginTop: 20, alignSelf: 'center' }} onPress={() => setShowCategorySelectModal(false)}>
+              <Text style={{ color: colors.danger, fontSize: 18 }}>Band Karein</Text>
+            </TouchableOpacity>
+          </View>
+        </Modal>
 
       </View>
     </SafeAreaView>
@@ -801,9 +806,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   loadingContainer: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center'
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center'
   },
   tabHeader: {
     flexDirection: "row",
@@ -885,7 +890,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     elevation: 2,
     shadowOpacity: 0.1,
-    shadowOffset: {width: 0, height: 2}
+    shadowOffset: { width: 0, height: 2 }
   },
   billHeader: {
     flexDirection: "row",

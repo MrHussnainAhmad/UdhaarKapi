@@ -2,7 +2,7 @@
   "expo": {
     "name": "UdhaarKapi",
     "slug": "udhaarkapi",
-    "version": "1.0.1",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "udhaarkapi",
@@ -12,8 +12,9 @@
       "supportsTablet": true
     },
     "android": {
+      "versionCode": 3,
       "icon": "./assets/images/icon.png",
-      "package": "com.udhaarkapi.udhaarkapi",
+      "package": "com.hussnainahmadsahi.udhaarkapi",
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "READ_EXTERNAL_STORAGE",
@@ -31,12 +32,13 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#000000",
           "dark": {
             "backgroundColor": "#000000"
           }
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -45,9 +47,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "006fe930-f622-453f-90dd-2cfde60ae1c1"
+        "projectId": "9aad5063-40ba-4c93-9298-c173c8f917f5"
       }
     },
-    "owner": "udhaarkapiii"
+    "owner": "hussnainahmadsahi"
   }
 }

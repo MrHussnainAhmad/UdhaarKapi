@@ -29,6 +29,7 @@ const ContactDetailsScreen = () => {
   const [transactions, setTransactions] = useState([]);
   const [balance, setBalance] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [currency, setCurrency] = useState('PKR');
 
   useEffect(() => {
     loadContactData();
@@ -36,7 +37,10 @@ const ContactDetailsScreen = () => {
 
   const loadContactData = async () => {
     try {
-      const data = await Storage.loadData();
+      const [data, savedCurrency] = await Promise.all([
+        Storage.loadData(),
+        Storage.getCurrency()
+      ]);
       const contactData = data.contacts.find((c) => c.id === id);
       if (!contactData) {
         Alert.alert("Ghalti", "Banda nahi mila");
@@ -45,6 +49,7 @@ const ContactDetailsScreen = () => {
       }
 
       setContact(contactData);
+      setCurrency(savedCurrency || 'PKR');
 
       const contactTransactions = data.transactions
         .filter((t) => t.contactId === id)
@@ -99,64 +104,102 @@ const ContactDetailsScreen = () => {
         })
         : currentDate;
 
+    const rows = transactions
+      .map(
+        (t) => `
+          <tr>
+            <td>${new Date(t.date).toLocaleString("en-PK")}</td>
+            <td><span class="badge ${t.type}">${t.type === "lent" ? "Diye" : "Liye"}</span></td>
+            <td class="amount ${t.type}">${currency} ${Number(t.amount || 0).toLocaleString()}</td>
+            <td>${t.note || "-"}</td>
+          </tr>`
+      )
+      .join("");
+
+    const netLabel =
+      balance > 0 ? "Aapne lene hain" : balance < 0 ? "Aapne dene hain" : "Hisaab barabar";
+
     return `
       <!DOCTYPE html>
       <html>
       <head>
         <meta charset="utf-8" />
-        <title>Khata Statement - ${contact.name}</title>
+        <title>UdhaarKapi Statement - ${contact.name}</title>
         <style>
-          body { font-family: Arial, sans-serif; margin: 24px; color: #333; }
-          h1,h2 { margin: 0; }
-          .header { text-align:center; border-bottom:2px solid #333; padding-bottom:10px; margin-bottom:20px; }
-          .info { text-align:center; margin-bottom:20px; }
-          .summary { background:#f8f9fa; padding:15px; border-radius:8px; border-left:4px solid #007AFF; margin-bottom:20px; }
-          table { width:100%; border-collapse:collapse; }
-          th, td { border-bottom:1px solid #ddd; padding:8px; font-size:12px; text-align:left; }
-          th { background:#007AFF; color:white; }
-          .lent { color:#28a745; font-weight:bold; }
-          .borrowed { color:#dc3545; font-weight:bold; }
-          .footer { text-align:center; margin-top:30px; font-size:11px; color:#777; border-top:1px solid #ccc; padding-top:10px; }
+          * { box-sizing: border-box; }
+          body { margin: 0; padding: 28px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; color: #111827; background: #ffffff; }
+          .sheet { border: 1px solid #E5E7EB; border-radius: 14px; overflow: hidden; }
+          .top { padding: 22px 24px; background: #F8FAFC; border-bottom: 1px solid #E5E7EB; }
+          .brand { font-size: 13px; font-weight: 700; letter-spacing: 0.5px; color: #334155; text-transform: uppercase; }
+          .title { margin: 6px 0 2px; font-size: 24px; font-weight: 700; color: #0F172A; }
+          .meta { margin: 0; color: #64748B; font-size: 12px; }
+          .contact { padding: 16px 24px; border-bottom: 1px solid #E5E7EB; background: #FFFFFF; }
+          .contact-name { margin: 0; font-size: 16px; font-weight: 600; color: #0F172A; }
+          .contact-phone { margin: 4px 0 0; font-size: 12px; color: #6B7280; }
+          .summary { padding: 16px 24px; background: #FFFFFF; border-bottom: 1px solid #E5E7EB; display: flex; gap: 12px; }
+          .card { flex: 1; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 10px; }
+          .label { margin: 0 0 4px; font-size: 11px; color: #64748B; text-transform: uppercase; letter-spacing: 0.4px; }
+          .value { margin: 0; font-size: 14px; font-weight: 700; color: #0F172A; }
+          .content { padding: 16px 24px 22px; }
+          table { width: 100%; border-collapse: collapse; }
+          thead th { text-align: left; font-size: 11px; color: #475569; background: #F8FAFC; border-bottom: 1px solid #CBD5E1; padding: 10px; text-transform: uppercase; letter-spacing: 0.35px; }
+          tbody td { padding: 10px; border-bottom: 1px solid #E2E8F0; font-size: 12px; color: #1E293B; vertical-align: top; }
+          .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+          .badge.lent { color: #166534; background: #DCFCE7; }
+          .badge.borrowed { color: #991B1B; background: #FEE2E2; }
+          .amount { font-weight: 700; white-space: nowrap; }
+          .amount.lent { color: #166534; }
+          .amount.borrowed { color: #B91C1C; }
+          .footer { padding: 12px 24px 18px; color: #94A3B8; font-size: 11px; text-align: right; }
         </style>
       </head>
       <body>
-        <div class="header">
-          <h1>Khata Statement (Hisaab)</h1>
-          <p>${fromDate} - ${toDate}</p>
-        </div>
-        <div class="info">
-          <p><b>${contact.name}</b></p>
-          <p>${contact.phone || "Phone N/A"}</p>
-        </div>
-        <div class="summary">
-          <p><b>Total Diye (Given):</b> Rs. ${totalGiven.toLocaleString()}</p>
-          <p><b>Total Liye (Taken):</b> Rs. ${totalTaken.toLocaleString()}</p>
-          <p><b>Net Bqaiya:</b> Rs. ${Math.abs(balance).toLocaleString()} (${balance > 0 ? "Aapne lene hain" : balance < 0 ? "Aapne dene hain" : "Barabar"
-      })</p>
-          <p><b>Kul Entries:</b> ${transactions.length}</p>
-        </div>
-        <table>
-          <thead>
-            <tr><th>Tareekh (Date)</th><th>Qism (Type)</th><th>Raqam (Amount)</th><th>Note</th></tr>
-          </thead>
-          <tbody>
-            ${transactions
-        .map(
-          (t) => `
-              <tr>
-                <td>${new Date(t.date).toLocaleString("en-PK")}</td>
-                <td class="${t.type}">${t.type === "lent" ? "Diye" : "Liye"
-            }</td>
-                <td>Rs. ${t.amount.toLocaleString()}</td>
-                <td>${t.note || "-"}</td>
-              </tr>`
-        )
-        .join("")}
-          </tbody>
-        </table>
-        <div class="footer">
-          <p>Generated by UdhaarKapi App</p>
-          <p>${currentDate}</p>
+        <div class="sheet">
+          <div class="top">
+            <p class="brand">UdhaarKapi</p>
+            <h1 class="title">Khata Statement</h1>
+            <p class="meta">Period: ${fromDate} to ${toDate}</p>
+          </div>
+
+          <div class="contact">
+            <p class="contact-name">${contact.name}</p>
+            <p class="contact-phone">${contact.phone || "Phone N/A"}</p>
+          </div>
+
+          <div class="summary">
+            <div class="card">
+              <p class="label">Total Diye</p>
+              <p class="value">${currency} ${totalGiven.toLocaleString()}</p>
+            </div>
+            <div class="card">
+              <p class="label">Total Liye</p>
+              <p class="value">${currency} ${totalTaken.toLocaleString()}</p>
+            </div>
+            <div class="card">
+              <p class="label">Net Bqaiya</p>
+              <p class="value">${currency} ${Math.abs(balance).toLocaleString()} (${netLabel})</p>
+            </div>
+          </div>
+
+          <div class="content">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tareekh</th>
+                  <th>Qism</th>
+                  <th>Raqam</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="footer">
+            Generated on ${currentDate} | Entries: ${transactions.length}
+          </div>
         </div>
       </body>
       </html>`;
@@ -174,11 +217,13 @@ const ContactDetailsScreen = () => {
 
     try {
       const html = generatePDFContent();
+
       const { uri } = await Print.printToFileAsync({ html, base64: false });
-      const fileName = `UdhaarKapi_${contact.name.replace(
-        /\s+/g,
-        "_"
-      )}_Statement_${Date.now()}.pdf`;
+
+      // Sanitize filename: remove special characters and spaces
+      const safeName = contact.name.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+      const fileName = `UdhaarKapi_${safeName}_${Date.now()}.pdf`;
+
       const newUri = FileSystem.documentDirectory + fileName;
       await FileSystem.copyAsync({ from: uri, to: newUri });
 
@@ -194,7 +239,7 @@ const ContactDetailsScreen = () => {
       });
     } catch (error) {
       console.error("Export error:", error);
-      Alert.alert("Ghalti", "PDF nahi ban saki.");
+      Alert.alert("Ghalti", `PDF nahi ban saki: ${error.message || "Unknown error"}`);
     }
   };
 
@@ -228,7 +273,7 @@ const ContactDetailsScreen = () => {
     );
   };
 
-  const formatCurrency = (amount) => `Rs ${Math.abs(amount).toLocaleString()}`;
+  const formatCurrency = (amount) => `${currency} ${Math.abs(amount).toLocaleString()}`;
   const formatDate = (dateString) =>
     new Date(dateString).toLocaleDateString("en-PK", {
       year: "numeric",
@@ -597,3 +642,5 @@ const styles = StyleSheet.create({
 });
 
 export default ContactDetailsScreen;
+
+

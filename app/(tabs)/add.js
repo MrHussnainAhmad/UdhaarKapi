@@ -3,9 +3,11 @@
 //added keyboard avoiding view
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { useRouter } from 'expo-router';
+import * as Contacts from 'expo-contacts';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   KeyboardAvoidingView,
@@ -40,10 +42,28 @@ const AddTransactionScreen = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [currency, setCurrency] = useState('PKR');
 
+  // Phone Contacts State
+  const [phoneContacts, setPhoneContacts] = useState([]);
+  const [showPhoneContactsModal, setShowPhoneContactsModal] = useState(false);
+  const [loadingContacts, setLoadingContacts] = useState(false);
+
+  const { prefillContact, type } = useLocalSearchParams();
+
   useFocusEffect(
     useCallback(() => {
       loadCurrency();
-    }, [])
+
+      // Handle prefill params if they exist
+      if (prefillContact && contacts.length > 0) {
+        const contact = contacts.find(c => c.id === prefillContact);
+        if (contact) {
+          setSelectedContact(contact);
+        }
+      }
+      if (type) {
+        setIsLent(type === 'lent');
+      }
+    }, [prefillContact, type, contacts])
   );
 
   useEffect(() => {
@@ -71,6 +91,55 @@ const AddTransactionScreen = () => {
     } catch (error) {
       console.error('Error loading currency:', error);
     }
+  };
+
+  const handleImportContacts = async () => {
+    setLoadingContacts(true);
+    try {
+      const { status } = await Contacts.requestPermissionsAsync();
+
+      if (status === 'granted') {
+        const { data } = await Contacts.getContactsAsync({
+          fields: [Contacts.Fields.PhoneNumbers],
+          sort: Contacts.SortTypes.FirstName
+        });
+
+        if (data.length > 0) {
+          // Filter contacts that have a name and at least one phone number
+          const validContacts = data.filter(c => c.name && c.phoneNumbers && c.phoneNumbers.length > 0);
+          setPhoneContacts(validContacts);
+          setShowPhoneContactsModal(true);
+          setShowAddContactModal(false); // Hide the manual add modal temporarily
+        } else {
+          Alert.alert('No Contacts', 'No contacts found on your phone.');
+        }
+      } else {
+        Alert.alert(
+          'Permission Required',
+          'Giving Contact Permission will make it easier! You can still add contacts manually.'
+        );
+      }
+    } catch (error) {
+      console.error('Error fetching contacts:', error);
+      Alert.alert('Error', 'Failed to fetch contacts');
+    } finally {
+      setLoadingContacts(false);
+    }
+  };
+
+  const handleSelectPhoneContact = (contact) => {
+    const name = contact.name || '';
+    // Get the first phone number available
+    let phone = '';
+    if (contact.phoneNumbers && contact.phoneNumbers.length > 0) {
+      phone = contact.phoneNumbers[0].number || '';
+    }
+
+    setNewContactName(name);
+    setNewContactPhone(phone);
+
+    setShowPhoneContactsModal(false);
+    setShowAddContactModal(true); // Re-open the add modal with filled data
   };
 
   const handleAddContact = async () => {
@@ -120,6 +189,9 @@ const AddTransactionScreen = () => {
     const newTransaction = await Storage.addTransaction(transactionData);
 
     if (newTransaction) {
+      // Update local state immediately so balance reflects correctly
+      setTransactions(prev => [...prev, newTransaction]);
+
       Alert.alert(
         'Success',
         `Transaction added successfully`,
@@ -234,10 +306,10 @@ const AddTransactionScreen = () => {
                   styles.typeButtonText,
                   { color: isLent ? colors.success : colors.textSecondary }
                 ]}>
-                  I Gave Money
+                  Maine Diye
                 </Text>
                 <Text style={[styles.typeButtonSubtext, { color: colors.textSecondary }]}>
-                  They owe you
+                  (You Gave)
                 </Text>
               </TouchableOpacity>
 
@@ -258,10 +330,10 @@ const AddTransactionScreen = () => {
                   styles.typeButtonText,
                   { color: !isLent ? colors.danger : colors.textSecondary }
                 ]}>
-                  I Took Money
+                  Maine Liye
                 </Text>
                 <Text style={[styles.typeButtonSubtext, { color: colors.textSecondary }]}>
-                  You owe them
+                  (You Took)
                 </Text>
               </TouchableOpacity>
             </View>
@@ -386,6 +458,24 @@ const AddTransactionScreen = () => {
             </View>
 
             <ScrollView style={styles.addContactForm}>
+              {/* Import Button */}
+              <TouchableOpacity
+                style={[styles.importButton, { borderColor: colors.primary }]}
+                onPress={handleImportContacts}
+                disabled={loadingContacts}
+              >
+                {loadingContacts ? (
+                  <ActivityIndicator color={colors.primary} size="small" />
+                ) : (
+                  <>
+                    <Ionicons name="people" size={20} color={colors.primary} />
+                    <Text style={[styles.importButtonText, { color: colors.primary }]}>Import from Phonebook</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              <Text style={[styles.orText, { color: colors.textSecondary }]}>- OR -</Text>
+
               <View style={styles.formSection}>
                 <Text style={[styles.formLabel, { color: colors.text }]}>Name *</Text>
                 <TextInput
@@ -431,6 +521,52 @@ const AddTransactionScreen = () => {
                 </TouchableOpacity>
               </View>
             </ScrollView>
+          </SafeAreaView>
+        </Modal>
+
+        {/* Phone Contacts Selection Modal */}
+        <Modal
+          visible={showPhoneContactsModal}
+          animationType="slide"
+          presentationStyle="pageSheet"
+        >
+          <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+            <View style={[styles.modalHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Select Phone Contact</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowPhoneContactsModal(false);
+                  setShowAddContactModal(true);
+                }}
+                style={styles.closeButton}
+              >
+                <Ionicons name="close" size={24} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+
+            <FlatList
+              data={phoneContacts}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={[styles.contactModalItem, { borderColor: colors.border }]}
+                  onPress={() => handleSelectPhoneContact(item)}
+                >
+                  <View style={styles.contactModalLeft}>
+                    <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+                      <Text style={styles.avatarText}>{item.name?.charAt(0).toUpperCase()}</Text>
+                    </View>
+                    <View>
+                      <Text style={[styles.contactModalName, { color: colors.text }]}>{item.name}</Text>
+                      {item.phoneNumbers && item.phoneNumbers.length > 0 && (
+                        <Text style={{ color: colors.textSecondary }}>{item.phoneNumbers[0].number}</Text>
+                      )}
+                    </View>
+                  </View>
+                  <Ionicons name="add-circle" size={24} color={colors.primary} />
+                </TouchableOpacity>
+              )}
+            />
           </SafeAreaView>
         </Modal>
 
@@ -729,6 +865,27 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 14,
   },
+  importButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+    borderStyle: 'dashed',
+    marginBottom: 16
+  },
+  importButtonText: {
+    fontSize: 16,
+    fontWeight: '600'
+  },
+  orText: {
+    textAlign: 'center',
+    marginBottom: 16,
+    fontSize: 12,
+    fontWeight: '600'
+  }
 });
 
 export default AddTransactionScreen;

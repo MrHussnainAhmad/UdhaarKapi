@@ -1,5 +1,6 @@
 // app/(tabs)/index.js
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
@@ -24,24 +25,32 @@ const HomeScreen = () => {
   const [summary, setSummary] = useState({ youGet: 0, youGive: 0, totalBalance: 0 });
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  
+  const [currency, setCurrency] = useState('PKR');
+
   // ✅ Privacy Mode State
   const [isPrivacyMode, setIsPrivacyMode] = useState(false);
+  const [showSensitiveAmounts, setShowSensitiveAmounts] = useState(false);
 
   const loadData = async () => {
     try {
       setIsLoading(true);
-      const [data, securitySettings] = await Promise.all([
+      const [data, securitySettings, savedCurrency] = await Promise.all([
         Storage.loadData(),
-        Storage.getSecuritySettings()
+        Storage.getSecuritySettings(),
+        Storage.getCurrency()
       ]);
 
       setContacts(data.contacts);
       setTransactions(data.transactions);
-      
+
       // ✅ Load Privacy Setting
-      setIsPrivacyMode(securitySettings?.privacyMode || false);
-      
+      const privacyEnabled = securitySettings?.privacyMode || false;
+      setIsPrivacyMode(privacyEnabled);
+      setShowSensitiveAmounts(!privacyEnabled);
+
+      // ✅ Load Currency
+      setCurrency(savedCurrency || 'PKR');
+
       const summaryData = Storage.calculateSummary(data.transactions);
       setSummary(summaryData);
     } catch (error) {
@@ -88,8 +97,13 @@ const HomeScreen = () => {
 
   // ✅ Helper to Hide Money
   const formatCurrency = (amount) => {
-    if (isPrivacyMode) return '****'; // Hide if privacy mode is on
-    return `Rs ${Math.abs(amount).toLocaleString()}`;
+    if (isPrivacyMode && !showSensitiveAmounts) return '****';
+    return `${currency} ${Math.abs(amount).toLocaleString()}`;
+  };
+
+  const toggleAmountVisibility = () => {
+    if (!isPrivacyMode) return;
+    setShowSensitiveAmounts((prev) => !prev);
   };
 
   const handleContactPress = (contactId) => {
@@ -110,22 +124,22 @@ const HomeScreen = () => {
       >
         <View style={styles.contactLeft}>
           <View style={[
-             styles.avatar, 
-             { backgroundColor: isPositive ? colors.success : isNegative ? colors.danger : colors.border }
+            styles.avatar,
+            { backgroundColor: isPositive ? colors.success : isNegative ? colors.danger : colors.border }
           ]}>
             <Text style={styles.avatarText}>{getInitials(item.name)}</Text>
           </View>
           <View style={styles.contactInfo}>
             <Text style={[styles.contactName, { color: colors.text }]}>{item.name}</Text>
             <Text style={[styles.contactSub, { color: colors.textSecondary }]}>
-               {isPositive ? "Lene hain" : isNegative ? "Dene hain" : "Hisab Barabar"}
+              {isPositive ? "Lene hain" : isNegative ? "Dene hain" : "Hisab Barabar"}
             </Text>
           </View>
         </View>
-        
+
         <View style={styles.contactRight}>
           <Text style={[
-            styles.balanceAmount, 
+            styles.balanceAmount,
             { color: isPositive ? colors.success : isNegative ? colors.danger : colors.textSecondary }
           ]}>
             {formatCurrency(balance)}
@@ -163,7 +177,7 @@ const HomeScreen = () => {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView 
+      <ScrollView
         style={styles.scrollView}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
@@ -171,14 +185,21 @@ const HomeScreen = () => {
         {/* Header Section */}
         <View style={styles.headerContainer}>
           <View>
-             <Text style={[styles.greeting, {color: colors.textSecondary}]}>Assalam-o-Alaikum,</Text>
-             <Text style={[styles.appName, {color: colors.text}]}>Udhaar Khata</Text>
+            <Text style={[styles.greeting, { color: colors.textSecondary }]}>Assalam-o-Alaikum,</Text>
+            <Text style={[styles.appName, { color: colors.text }]}>
+              Udhaar Khata <Text style={{ fontSize: 12, fontWeight: 'normal', color: colors.primary }}>
+                v{Constants.expoConfig?.version || Constants.manifest?.version || Constants.manifest2?.extra?.expoClient?.version || '1.0.3'}
+              </Text>
+            </Text>
           </View>
           {/* Privacy Toggle Indicator */}
           {isPrivacyMode && (
-             <View style={{backgroundColor: colors.primary + '20', padding: 8, borderRadius: 20}}>
-                <Ionicons name="eye-off" size={20} color={colors.primary} />
-             </View>
+            <TouchableOpacity
+              onPress={toggleAmountVisibility}
+              style={{ backgroundColor: colors.primary + '20', padding: 8, borderRadius: 20 }}
+            >
+              <Ionicons name={showSensitiveAmounts ? "eye" : "eye-off"} size={20} color={colors.primary} />
+            </TouchableOpacity>
           )}
         </View>
 
@@ -186,18 +207,18 @@ const HomeScreen = () => {
         <View style={[styles.heroCard, { backgroundColor: colors.primary, shadowColor: colors.primary }]}>
           <Text style={styles.heroLabel}>Kul Bqaiya (Net Total)</Text>
           <Text style={styles.heroAmount}>
-            {isPrivacyMode ? '****' : `Rs ${summary.totalBalance.toLocaleString()}`}
+            {(isPrivacyMode && !showSensitiveAmounts) ? '****' : `${currency} ${summary.totalBalance.toLocaleString()}`}
           </Text>
           <Text style={styles.heroStatus}>
-            {summary.totalBalance > 0 ? "Aapne logon se lene hain" : 
-             summary.totalBalance < 0 ? "Aapne logon ko dene hain" : "Sab Clear Hai"}
+            {summary.totalBalance > 0 ? "Aapne logon se lene hain" :
+              summary.totalBalance < 0 ? "Aapne logon ko dene hain" : "Sab Clear Hai"}
           </Text>
         </View>
 
         {/* Summary Grid */}
         <View style={styles.gridContainer}>
-            {renderSummaryCard("Maine Lene Hain", summary.youGet, colors.success, 'arrow-down-circle')}
-            {renderSummaryCard("Maine Dene Hain", summary.youGive, colors.danger, 'arrow-up-circle')}
+          {renderSummaryCard("Maine Lene Hain", summary.youGet, colors.success, 'arrow-down-circle')}
+          {renderSummaryCard("Maine Dene Hain", summary.youGive, colors.danger, 'arrow-up-circle')}
         </View>
 
         {/* Contacts List */}
@@ -205,15 +226,15 @@ const HomeScreen = () => {
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Log ({contacts.length})</Text>
             {contacts.length > 0 && (
-                 <Text style={{color: colors.textSecondary, fontSize: 12}}>Recent</Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Recent</Text>
             )}
           </View>
-          
+
           {contacts.length === 0 ? (
             <View style={[styles.emptyState, { backgroundColor: colors.card }]}>
               <Ionicons name="people" size={40} color={colors.textSecondary} />
               <Text style={[styles.emptyText, { color: colors.text }]}>Koi banda add nahi hua</Text>
-              <Text style={{color: colors.textSecondary, fontSize: 12}}>Niche + button dabayein</Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Niche + button dabayein</Text>
             </View>
           ) : (
             <FlatList
@@ -224,7 +245,7 @@ const HomeScreen = () => {
             />
           )}
         </View>
-        <View style={{height: 100}} />
+        <View style={{ height: 100 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -234,7 +255,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   scrollView: { flex: 1, paddingHorizontal: 20 },
-  
+
   headerContainer: {
     marginTop: 10,
     marginBottom: 20,
@@ -317,3 +338,4 @@ const styles = StyleSheet.create({
 });
 
 export default HomeScreen;
+

@@ -1,5 +1,6 @@
 // app/(tabs)/settings.js
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useState } from 'react';
@@ -54,8 +55,8 @@ const SettingsScreen = () => {
   };
 
   const handleCurrencyChange = async (newCurrency) => {
-      setCurrency(newCurrency);
-      await Storage.saveCurrency(newCurrency);
+    setCurrency(newCurrency);
+    await Storage.saveCurrency(newCurrency);
   };
 
   const generateTextSummary = (data) => {
@@ -87,13 +88,13 @@ const SettingsScreen = () => {
   const handleClearData = () => {
     Alert.alert('Delete?', 'Sab data urr jayega. Wapis nahi ayega.', [
       { text: 'Cancel', style: 'cancel' },
-      { 
-        text: 'Delete Sab Kuch', 
-        style: 'destructive', 
+      {
+        text: 'Delete Sab Kuch',
+        style: 'destructive',
         onPress: async () => {
-           await Storage.clearAllData();
-           loadSettings();
-           Alert.alert('Done', 'Safaya ho gaya.');
+          await Storage.clearAllData();
+          loadSettings();
+          Alert.alert('Done', 'Safaya ho gaya.');
         }
       }
     ]);
@@ -117,112 +118,114 @@ const SettingsScreen = () => {
   );
 
   const SettingsRow = ({ icon, color, label, value, isLast, rightElement, onPress }) => (
-    <TouchableOpacity 
-        style={[styles.row, !isLast && { borderBottomColor: colors.border, borderBottomWidth: 1 }]} 
-        onPress={onPress}
-        disabled={!onPress}
+    <TouchableOpacity
+      style={[styles.row, !isLast && { borderBottomColor: colors.border, borderBottomWidth: 1 }]}
+      onPress={onPress}
+      disabled={!onPress}
     >
-        <View style={styles.rowLeft}>
-            <View style={[styles.iconBox, { backgroundColor: color }]}>
-                <Ionicons name={icon} size={18} color="white" />
-            </View>
-            <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
+      <View style={styles.rowLeft}>
+        <View style={[styles.iconBox, { backgroundColor: color }]}>
+          <Ionicons name={icon} size={18} color="white" />
         </View>
-        <View style={styles.rowRight}>
-            {value && <Text style={[styles.rowValue, { color: colors.textSecondary }]}>{value}</Text>}
-            {rightElement}
-        </View>
+        <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
+      </View>
+      <View style={styles.rowRight}>
+        {value && <Text style={[styles.rowValue, { color: colors.textSecondary }]}>{value}</Text>}
+        {rightElement}
+      </View>
     </TouchableOpacity>
   );
 
-  if (isLoading) return <View style={{flex:1, backgroundColor: colors.background}} />;
+  if (isLoading) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      
+
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        
+
         {/* Appearance */}
         <SectionHeader title="Dikhlawa (Appearance)" />
         <SettingsGroup>
-            {THEMES.map((theme, index) => (
-                <SettingsRow
-                    key={theme.value}
-                    icon={theme.icon}
-                    color={theme.value === 'dark' ? '#333' : theme.value === 'light' ? '#FFA500' : '#8E8E93'}
-                    label={theme.label}
-                    isLast={index === THEMES.length - 1}
-                    rightElement={themePreference === theme.value && <Ionicons name="checkmark" size={20} color={colors.primary} />}
-                    onPress={() => setTheme(theme.value)}
-                />
-            ))}
+          {THEMES.map((theme, index) => (
+            <SettingsRow
+              key={theme.value}
+              icon={theme.icon}
+              color={theme.value === 'dark' ? '#333' : theme.value === 'light' ? '#FFA500' : '#8E8E93'}
+              label={theme.label}
+              isLast={index === THEMES.length - 1}
+              rightElement={themePreference === theme.value && <Ionicons name="checkmark" size={20} color={colors.primary} />}
+              onPress={() => setTheme(theme.value)}
+            />
+          ))}
         </SettingsGroup>
 
         {/* Currency */}
         <SectionHeader title="Currency (Sikka)" />
         <View style={styles.currencyContainer}>
-            {CURRENCIES.map(curr => (
-                <TouchableOpacity 
-                    key={curr}
-                    style={[
-                        styles.currencyBadge, 
-                        { backgroundColor: currency === curr ? colors.primary : colors.card },
-                        currency !== curr && { borderWidth: 1, borderColor: colors.border }
-                    ]}
-                    onPress={() => handleCurrencyChange(curr)}
-                >
-                    <Text style={{ 
-                        color: currency === curr ? 'white' : colors.text,
-                        fontWeight: 'bold' 
-                    }}>{curr}</Text>
-                </TouchableOpacity>
-            ))}
+          {CURRENCIES.map(curr => (
+            <TouchableOpacity
+              key={curr}
+              style={[
+                styles.currencyBadge,
+                { backgroundColor: currency === curr ? colors.primary : colors.card },
+                currency !== curr && { borderWidth: 1, borderColor: colors.border }
+              ]}
+              onPress={() => handleCurrencyChange(curr)}
+            >
+              <Text style={{
+                color: currency === curr ? 'white' : colors.text,
+                fontWeight: 'bold'
+              }}>{curr}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
 
         {/* Privacy */}
         <SectionHeader title="Hifazat (Privacy)" />
         <SettingsGroup>
-            <SettingsRow
-                icon="eye-off"
-                color="#5856D6"
-                label="Privacy Mode"
-                isLast={true}
-                rightElement={
-                    <Switch
-                        value={securitySettings.privacyMode}
-                        onValueChange={(val) => handleSecuritySettingChange('privacyMode', val)}
-                        trackColor={{ false: colors.border, true: colors.primary }}
-                        thumbColor={Platform.OS === 'ios' ? '#fff' : '#fff'}
-                    />
-                }
-            />
+          <SettingsRow
+            icon="eye-off"
+            color="#5856D6"
+            label="Privacy Mode"
+            isLast={true}
+            rightElement={
+              <Switch
+                value={securitySettings.privacyMode}
+                onValueChange={(val) => handleSecuritySettingChange('privacyMode', val)}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor={Platform.OS === 'ios' ? '#fff' : '#fff'}
+              />
+            }
+          />
         </SettingsGroup>
         <Text style={[styles.note, { color: colors.textSecondary }]}>
-            Privacy Mode on hone par home screen par paise **** nazar ayenge.
+          Privacy Mode on hone par home screen par paise **** nazar ayenge.
         </Text>
 
         {/* Data */}
         <SectionHeader title="Data" />
         <SettingsGroup>
-            <SettingsRow
-                icon="download"
-                color="#007AFF"
-                label="Report Share Karein"
-                onPress={handleExportData}
-                rightElement={<Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />}
-            />
-            <SettingsRow
-                icon="trash"
-                color="#FF3B30"
-                label="Sab Delete Karein"
-                isLast={true}
-                onPress={handleClearData}
-                rightElement={<Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />}
-            />
+          <SettingsRow
+            icon="download"
+            color="#007AFF"
+            label="Report Share Karein"
+            onPress={handleExportData}
+            rightElement={<Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />}
+          />
+          <SettingsRow
+            icon="trash"
+            color="#FF3B30"
+            label="Sab Delete Karein"
+            isLast={true}
+            onPress={handleClearData}
+            rightElement={<Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />}
+          />
         </SettingsGroup>
 
         <View style={styles.footer}>
-            <Text style={[styles.version, { color: colors.textSecondary }]}>UdhaarKapi v1.0</Text>
+          <Text style={[styles.version, { color: colors.textSecondary }]}>
+            UdhaarKapi v{Constants.expoConfig?.version || Constants.manifest?.version || Constants.manifest2?.extra?.expoClient?.version || '1.0.3'}
+          </Text>
         </View>
 
       </ScrollView>
@@ -233,10 +236,10 @@ const SettingsScreen = () => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: 20, paddingTop: 10 },
-  
+
   sectionHeader: { fontSize: 13, fontWeight: '600', marginBottom: 8, marginLeft: 8, marginTop: 16 },
   group: { borderRadius: 12, overflow: 'hidden' },
-  
+
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -249,7 +252,7 @@ const styles = StyleSheet.create({
   rowLabel: { fontSize: 16, fontWeight: '500' },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowValue: { fontSize: 16 },
-  
+
   currencyContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   currencyBadge: {
     paddingVertical: 10,
@@ -258,9 +261,9 @@ const styles = StyleSheet.create({
     minWidth: 60,
     alignItems: 'center',
   },
-  
+
   note: { fontSize: 12, marginTop: 8, marginLeft: 8, lineHeight: 18 },
-  
+
   footer: { marginTop: 40, alignItems: 'center', marginBottom: 20 },
   version: { fontSize: 14 },
 });
